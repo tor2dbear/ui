@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>sheet-core fixture</title>
+<link rel="stylesheet" href="/sheet/sheet-core.css">
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui; min-height: 300vh; }
+  header { display: flex; justify-content: space-between; padding: 8px; }
+  #low { position: fixed; bottom: 8px; left: 8px; }
+  .row { padding: 12px 16px; border-bottom: 1px solid #ddd; }
+  #long { --sheet-rest: 50dvh; --sheet-full: calc(100dvh - 24px); }
+</style>
+</head>
+<body>
+<header>
+  <button id="open-short" type="button">Short</button>
+  <button id="open-long" type="button">Long</button>
+</header>
+<button id="low" type="button">Low</button>
+
+<dialog id="short">
+  <h2 class="sheet-title">Short</h2>
+  <div class="row"><label><input type="checkbox" id="check"> A box</label></div>
+  <div class="row"><button type="button" id="inner">Inner</button></div>
+  <div class="row"><input type="range" id="slider"></div>
+</dialog>
+
+<dialog id="long">
+  <h2 class="sheet-title">Long</h2>
+  <div class="sheet-body" id="long-body"></div>
+</dialog>
+
+<dialog id="low-sheet">
+  <h2 class="sheet-title">Low</h2>
+  <div id="low-body"></div>
+</dialog>
+
+<script src="/sheet/sheet-core.js"></script>
+<script>
+  for (let i = 0; i < 40; i++) {
+    const r = document.createElement("div");
+    r.className = "row";
+    r.textContent = "Row " + (i + 1);
+    document.getElementById("long-body").appendChild(r);
+  }
+  for (let i = 0; i < 12; i++) {
+    const r = document.createElement("div");
+    r.className = "row";
+    r.textContent = "Item " + (i + 1);
+    document.getElementById("low-body").appendChild(r);
+  }
+  window.log = [];
+  const q = new URLSearchParams(location.search);
+  const phone = q.get("phone") || "(max-width: 640px)";
+  window.sheets = {
+    short: SheetCore.create(document.getElementById("short"), {
+      opener: document.getElementById("open-short"), phone, closeButton: q.has("close"),
+      onClose: (r) => log.push("short:" + r),
+    }),
+    long: SheetCore.create(document.getElementById("long"), {
+      opener: document.getElementById("open-long"), phone, detents: true,
+      onClose: (r) => log.push("long:" + r),
+    }),
+    low: SheetCore.create(document.getElementById("low-sheet"), {
+      opener: document.getElementById("low"), phone, place: "below-start",
+    }),
+  };
+</script>
+</body>
+</html>

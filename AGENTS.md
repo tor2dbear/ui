@@ -1,0 +1,47 @@
+# AGENTS.md — ui
+
+> **Shared rules:** this repo follows the tor2dbear shared rules, vendored in
+> [`.shared/`](.shared/AGENTS.md). Read `.shared/AGENTS.md` first; this file adds what is
+> particular to ui, and `## Local deviations` at the end says where it differs.
+
+Shared UI cores for the tor2dbear projects. Not a design system and not a framework: the
+parts of a component that are the same everywhere and hard to get right — the shell, the
+physics, the placement — with what is in it, how it looks and what it means to the page left
+to each project. Read [`README.md`](README.md) first.
+
+## Principles
+
+- **A core, not a component.** It owns behaviour that a real device decided, and nothing a
+  project would style or word differently. Looks come from custom properties, words from
+  `strings`, app meaning from events and callbacks.
+- **Every option is a cost.** Each one doubles what has to be tested. An option is added when
+  two projects need different behaviour, not when one might.
+- **A device finding is a test.** A rule in the code that exists because of an iPhone has a
+  Playwright test with real touch input (CDP) that fails without it, and a line in the
+  component's README saying which device and what it did.
+- **Loads everywhere.** A classic script that sets one global (`window.SheetCore`), plus a
+  `.mjs` wrapper. The projects load scripts by Hugo concat, from `file://` and as modules.
+- **No build step, no dependencies at run time.** What is in `sheet/` is what is vendored.
+
+## How projects get it
+
+`node scripts/vendor.mjs sheet <dir>` copies the files with a `MANIFEST.json` and a `check.mjs`.
+The project runs `node <dir>/check.mjs` in its gate, so a copy edited in place fails there. A
+release of this repo reaches each project as a pull request of its own, where that project's
+tests decide. A change one project needs is made here.
+
+## Tests
+
+`npm test`: Playwright in Chromium, through `tests/fixture.html`. Touch goes through
+`Input.dispatchTouchEvent`, so what scrolls is the browser's decision, not the test's. Pages ask
+for reduced motion unless a test is about the motion.
+
+## Local deviations
+
+- **Not a Cloudflare project** (`.shared/rules/cloudflare.md`, `.shared/rules/new-project.md`):
+  nothing is served or deployed; the product is files vendored into other repos. No
+  `wrangler.jsonc`. Scaffolded by hand, since `new-project` makes a deployed Vite app.
+- **Tagged by hand** (`.shared/rules/versioning.md`): with no deploy there is no release
+  workflow to follow it, so a release is tagged after its PR merges, as that rule says for such
+  repos.
+- **Puck frontmatter** (`.shared/rules/roadmap.md`): not validated in the gate yet.
