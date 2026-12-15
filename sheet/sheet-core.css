@@ -1,0 +1,163 @@
+/*
+ * sheet-core — structure only. Colours, radius, width and heights come from custom properties a
+ * project sets on its own dialog (or on :root):
+ *
+ *   --sheet-bg, --sheet-fg, --sheet-line, --sheet-shadow, --sheet-radius
+ *   --sheet-width          the popover's width
+ *   --sheet-gap            the sheet's distance from the screen's sides and bottom (0 = edge to edge)
+ *   --sheet-radius-bottom  the sheet's lower corners (0 when it sits on the edge)
+ *   --sheet-rest           the sheet's tallest resting height
+ *   --sheet-full           the sheet's height when pulled up (detents)
+ *   --sheet-scrim          the scrim's colour
+ *   --sheet-duration, --sheet-ease
+ *
+ * Everything a project styles inside lives in `.sheet-body`.
+ */
+
+dialog.sheet-core {
+  --_bg: var(--sheet-bg, Canvas);
+  --_radius: var(--sheet-radius, 12px);
+  --_duration: var(--sheet-duration, 0.3s);
+  --_ease: var(--sheet-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  --_gap: var(--sheet-gap, 0px);
+  /* The two heights, defaults included, in one place: sheet-core.js measures these, not
+     --sheet-rest/--sheet-full, so a project that sets neither still gets real numbers. */
+  --_rest: var(--sheet-rest, calc(100dvh - 56px));
+  --_full: var(--sheet-full, calc(100dvh - 24px));
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  color: var(--sheet-fg, inherit);
+  background: var(--_bg);
+  box-shadow: var(--sheet-shadow, 0 8px 32px rgb(0 0 0 / 0.18));
+  overflow: hidden;
+  flex-direction: column;
+}
+dialog.sheet-core[open] { display: flex; }
+dialog.sheet-core:focus { outline: none; }
+/* The scrim is a real element (see sheet-core.js); the backdrop only catches the tap outside. */
+dialog.sheet-core::backdrop { background: transparent; }
+
+/* Above the body: a head whose title is visually hidden is shorter than its ✕, and the body,
+   later in the document, would otherwise paint over the ✕'s lower half and take its taps. */
+.sheet-core > .sheet-head { flex: none; position: relative; z-index: 1; }
+.sheet-core > .sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* No rubber band: at the top a pull moves the sheet, not the content (the one pull). */
+  overscroll-behavior: none;
+}
+.sheet-core.scrolled > .sheet-head { box-shadow: 0 1px 0 var(--sheet-line, rgb(0 0 0 / 0.1)); }
+.sheet-core.is-pulling > .sheet-body { overflow-y: hidden; }
+
+/* --- Popover: hung from its control; sheet-core.js sets top/left and, if needed, max-height. --- */
+dialog.sheet-core.is-pop {
+  width: min(var(--sheet-width, 24rem), calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  border: 1px solid var(--sheet-line, transparent);
+  border-radius: var(--_radius);
+}
+.sheet-core.is-pop > .sheet-head > .sheet-grip { display: none; }
+/* The popover is modal too: its control is inert while it is open, so a switch or screen-reader
+   user needs a way out inside it. The ✕ stays in the tab order, out of sight until it has focus,
+   so a pointer user sees the popover as before. */
+.sheet-core.is-pop > .sheet-head > .sheet-close:not(:focus-visible) {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+.sheet-core.is-pop > .sheet-head > .sheet-close:focus-visible { z-index: 2; }
+
+/* --- Sheet: along the bottom. --- */
+dialog.sheet-core.is-sheet {
+  left: var(--_gap);
+  right: var(--_gap);
+  bottom: var(--_gap);
+  top: auto;
+  width: auto;
+  max-height: var(--_rest);
+  border-radius: var(--_radius) var(--_radius) var(--sheet-radius-bottom, 0px) var(--sheet-radius-bottom, 0px);
+}
+dialog.sheet-core.is-sheet.is-expanded { height: var(--_full); max-height: var(--_full); }
+.sheet-core.is-sheet > .sheet-body {
+  /* The home indicator's room is padding inside the sheet, not a gap under it. */
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+/* The head is the drag's own: the browser leaves it alone. The grip is the whole band, not the
+   pill — measured on iOS, a 5px pill left most of the top band to the page's own pull-to-refresh. */
+.sheet-core.is-sheet > .sheet-head { touch-action: none; padding-top: 20px; }
+.sheet-core.is-sheet > .sheet-head > .sheet-grip {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 20px;
+}
+.sheet-core.is-sheet > .sheet-head > .sheet-grip::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 40px;
+  height: 5px;
+  margin-left: -20px;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.25;
+}
+.sheet-core > .sheet-head > .sheet-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  padding: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(127 127 127 / 0.14);
+  color: inherit;
+  cursor: pointer;
+}
+.sheet-core > .sheet-head > .sheet-close svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; display: block; }
+
+/* With detents the resting body does not pan: a drag there is the sheet's. Pinch-zoom stays, so
+   magnification works for those who need it. At full height the body scrolls. */
+.sheet-core.is-sheet.has-detents > .sheet-body { touch-action: pinch-zoom; overflow-y: hidden; }
+.sheet-core.is-sheet.has-detents.is-expanded > .sheet-body { touch-action: pan-y pinch-zoom; overflow-y: auto; }
+
+/* The page under a sheet does not scroll. */
+html.sheet-core-locked { overflow: hidden; }
+
+/* --- Scrim --- */
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  /* Over anything the page has stacked (a sticky header at z-index 1), under the dialog, which is in
+     the top layer above every z-index. */
+  z-index: 2147483647;
+  background: var(--sheet-scrim, rgb(0 0 0 / 0.35));
+  opacity: 0;
+  pointer-events: none;
+}
+.sheet-scrim.is-open { opacity: calc(1 - var(--sheet-drag, 0)); }
+
+/* --- Motion: `translate` for entering and leaving, `transform` for the drag, so they compose. --- */
+@media (prefers-reduced-motion: no-preference) {
+  dialog.sheet-core {
+    transition: translate var(--_duration) var(--_ease), opacity var(--_duration) var(--_ease);
+  }
+  dialog.sheet-core.is-pop { transition-duration: 0.16s; }
+  @starting-style {
+    dialog.sheet-core.is-sheet[open] { translate: 0 calc(100% + 16px); }
+    dialog.sheet-core.is-pop[open] { opacity: 0; translate: 0 -6px; }
+  }
+  dialog.sheet-core.is-sheet.is-closing { translate: 0 calc(100% + 16px); }
+  dialog.sheet-core.is-pop.is-closing { opacity: 0; translate: 0 -6px; }
+  dialog.sheet-core.is-settling { transition: transform 0.22s var(--_ease), height 0.22s var(--_ease), translate var(--_duration) var(--_ease); }
+  .sheet-scrim { transition: opacity var(--sheet-duration, 0.3s) ease; }
+  .sheet-scrim.is-dragging { transition: none; }
+}
+dialog.sheet-core.is-dragging { transition: none; }

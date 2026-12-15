@@ -1,0 +1,14 @@
+{
+  "name": "tor2dbear-ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared UI cores for tor2dbear projects, vendored into each one.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "check": "node .shared/ci/fleet-check.mjs --no-tags && node scripts/vendor.mjs --self-check"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
