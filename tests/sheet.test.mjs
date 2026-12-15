@@ -676,3 +676,19 @@ test("returnFocus is honoured when the sheet is closed natively", async () => {
   await page.waitForFunction(() => document.activeElement.id === "open-long");
   await page.close();
 });
+
+test("a sheet whose onOpen opens another is the one left open", async () => {
+  const page = await fixture(DESKTOP);
+  await page.evaluate(() => {
+    sheets.short.destroy();
+    sheets.short = SheetCore.create(document.getElementById("short"), {
+      opener: document.getElementById("open-short"),
+      onOpen: () => sheets.low.open(),
+    });
+    sheets.short.open();
+  });
+  const open = await page.evaluate(() => [...document.querySelectorAll("dialog")].filter((d) => d.open).map((d) => d.id));
+  assert.deepEqual(open, ["short"]);
+  assert.equal(await page.evaluate(() => SheetCore.current.el.id), "short");
+  await page.close();
+});

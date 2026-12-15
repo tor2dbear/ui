@@ -252,11 +252,15 @@
       dialog.dispatchEvent(new CustomEvent(type, { detail: detail || {} }));
     }
 
+    // Close whatever else is open. Until nothing is: closing one runs its onClose and sheet:close,
+    // and either may open another sheet. Bounded, so sheets that open each other cannot spin.
+    function replaceCurrent() {
+      for (var n = 0; open && open !== handle && n < 8; n++) open.close("replaced", true);
+    }
+
     function openSheet() {
       if (dialog.open && !dialog.classList.contains("is-closing")) return;
-      // Until nothing else is open: closing one runs its onClose and sheet:close, and either may open
-      // another sheet. A bound, so two sheets that open each other on close cannot spin.
-      for (var n = 0; open && open !== handle && n < 8; n++) open.close("replaced", true);
+      replaceCurrent();
       clearTimeout(closing);
       generation++;
       resetDrag();
@@ -264,7 +268,10 @@
       expanded = false;
       dialog.style.transform = dialog.style.height = "";
       present();
-      if (opts.onOpen) opts.onOpen();
+      if (opts.onOpen) {
+        opts.onOpen();
+        replaceCurrent(); // onOpen may itself have opened a sheet: this one is the one that stays
+      }
       if (!dialog.open) dialog.showModal();
       // Focus on the sheet, not its first control: otherwise it opens with a focus ring around
       // something nobody chose, and on a phone a field would raise the keyboard.
