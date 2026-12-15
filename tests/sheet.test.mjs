@@ -553,3 +553,34 @@ test("a --sheet-scrim set on the dialog colours its scrim", async () => {
   assert.equal(bg, "rgb(255, 0, 0)");
   await page.close();
 });
+
+test("closed natively and destroyed in the same task, a sheet still unlocks the page", async () => {
+  const page = await fixture(PHONE);
+  await page.tap("#open-short");
+  await page.evaluate(() => {
+    sheets.short.el.close();
+    sheets.short.destroy();
+  });
+  const r = await page.evaluate(() => ({
+    locked: document.documentElement.classList.contains("sheet-core-locked"),
+    expanded: document.getElementById("open-short").getAttribute("aria-expanded"),
+  }));
+  assert.deepEqual(r, { locked: false, expanded: "false" });
+  await page.close();
+});
+
+test("a theme change while a sheet is open reaches its scrim", async () => {
+  const page = await fixture(PHONE);
+  await page.evaluate(() => document.documentElement.style.setProperty("--sheet-scrim", "rgb(0, 0, 255)"));
+  await page.tap("#open-short");
+  const colour = () =>
+    page.evaluate(() => getComputedStyle([...document.querySelectorAll(".sheet-scrim")].find((x) => !x.hidden)).backgroundColor);
+  assert.equal(await colour(), "rgb(0, 0, 255)");
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--sheet-scrim", "rgb(0, 128, 0)");
+    document.documentElement.dataset.theme = "other"; // what a theme switch does: an attribute on <html>
+  });
+  await page.waitForTimeout(50);
+  assert.equal(await colour(), "rgb(0, 128, 0)", "the new theme, not the one it opened in");
+  await page.close();
+});

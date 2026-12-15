@@ -155,6 +155,24 @@
       if (scrim.parentNode !== document.body) document.body.appendChild(scrim);
     }
 
+    // The scrim lives on <body>, so a --sheet-scrim set on the dialog does not reach it by
+    // inheritance. What the dialog has of its own is handed over — only what differs from what the
+    // scrim inherits anyway, so a value from :root is never frozen — and again whenever the theme
+    // may have changed while the sheet is open (an attribute on <html> or the dialog, the system's
+    // light/dark).
+    var SCRIM_PROPS = ["--sheet-scrim", "--sheet-duration"];
+    var darkQuery = root.matchMedia("(prefers-color-scheme: dark)");
+    function syncScrim() {
+      if (!scrim) return;
+      var own = getComputedStyle(dialog);
+      var inherited = getComputedStyle(scrim.parentNode || document.body);
+      SCRIM_PROPS.forEach(function (p) {
+        var v = own.getPropertyValue(p).trim();
+        if (v && v !== inherited.getPropertyValue(p).trim()) scrim.style.setProperty(p, v);
+        else scrim.style.removeProperty(p);
+      });
+    }
+    var themeWatch = new MutationObserver(syncScrim);
     var generation = 0; // bumped on every open: a stale timer must not close a newer opening
     var active = false; // opened and not yet finished: what finish() has to undo, however it closed
     var closing = 0;
@@ -255,14 +273,10 @@
       if (phone()) lock(true);
       if (scrim) {
         setDrag(null);
-        // The scrim lives on <body>, so a --sheet-scrim set on the dialog does not reach it by
-        // inheritance: hand the dialog's values over.
-        var cs = getComputedStyle(dialog);
-        ["--sheet-scrim", "--sheet-duration"].forEach(function (p) {
-          var v = cs.getPropertyValue(p).trim();
-          if (v) scrim.style.setProperty(p, v);
-          else scrim.style.removeProperty(p);
-        });
+        syncScrim();
+        themeWatch.observe(document.documentElement, { attributes: true });
+        themeWatch.observe(dialog, { attributes: true, attributeFilter: ["style", "class"] });
+        darkQuery.addEventListener && darkQuery.addEventListener("change", syncScrim);
         scrim.hidden = false;
         scrim.classList.toggle("is-sheet", phone());
         // Next frame, so the fade has a start.
@@ -287,6 +301,8 @@
       clearTimeout(closing);
       if (observer) observer.disconnect();
       observer = null;
+      themeWatch.disconnect();
+      darkQuery.removeEventListener && darkQuery.removeEventListener("change", syncScrim);
       resetDrag();
       dialog.classList.remove("is-closing", "is-expanded", "is-flipped");
       dialog.style.transform = dialog.style.height = dialog.style.maxHeight = "";
@@ -680,7 +696,9 @@
       destroy: function () {
         // Undo create(): close without announcing a close that never was, drop every listener,
         // and put the dialog back as it was found.
-        if (dialog.open) finish("destroy");
+        // Closed natively but not yet finished (its close event is still queued, and about to be
+        // aborted with every other listener): finish it here, or the page stays locked.
+        if (dialog.open || active) finish("destroy");
         ac.abort();
         clearTimeout(closing);
         clearTimeout(settling);
