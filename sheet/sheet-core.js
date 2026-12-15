@@ -62,7 +62,9 @@
    * → "dismiss" | "expand" | "rest". Pure, so it is tested without a page.
    */
   function settle(m) {
-    if (m.down > 0 && flung(m.down, Math.min(120, m.rest * 0.25), m.speed)) return "dismiss";
+    // Pulled below rest, it either goes or comes back to rest: a flick up from down there is a
+    // change of mind, not a request for full height.
+    if (m.down > 0) return flung(m.down, Math.min(120, m.rest * 0.25), m.speed) ? "dismiss" : "rest";
     if (!m.canExpand) return "rest";
     if (m.speed < -0.6) return "expand"; // flicked up
     if (m.speed > 0.6) return "rest"; // flicked down from full
@@ -93,6 +95,13 @@
     var opener = opts.opener || null;
     var detents = !!opts.detents;
     var id = ++uid;
+    // Every listener create() adds goes through on(), so destroy() takes them all back at once.
+    var ac = new AbortController();
+    function on(target, type, fn, o) {
+      var opt = typeof o === "object" ? Object.assign({}, o) : { capture: !!o };
+      opt.signal = ac.signal;
+      target.addEventListener(type, fn, opt);
+    }
 
     dialog.classList.add("sheet-core");
     dialog.classList.toggle("has-detents", detents);
@@ -126,7 +135,7 @@
       closeBtn.setAttribute("aria-label", strings.close || "Close");
       closeBtn.innerHTML =
         '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="m12.5 1.5 -11 11"/><path d="m1.5 1.5 11 11"/></svg>';
-      closeBtn.addEventListener("click", function () {
+      on(closeBtn, "click", function () {
         close("button");
       });
       head.appendChild(closeBtn);
@@ -148,6 +157,7 @@
 
     var generation = 0; // bumped on every open: a stale timer must not close a newer opening
     var closing = 0;
+    var settling = 0; // the timer that hands a settled drag's height back to the stylesheet
     var expanded = false;
     var observer = null;
 
@@ -171,6 +181,9 @@
     function place() {
       if (!dialog.open) return;
       if (phone()) {
+        // A drag owns the sheet's size: clearing its max-height here (the body's resize fires
+        // this on every move) let the stylesheet's --sheet-rest cap a sheet being pulled up.
+        if (drag && drag.engaged) return;
         dialog.style.top = dialog.style.left = dialog.style.maxHeight = "";
         return;
       }
@@ -249,6 +262,7 @@
         });
       }
       if (opener) opener.setAttribute("aria-expanded", "true");
+      if (observer) observer.disconnect(); // a reopening during the exit still has the last one
       observer = new ResizeObserver(function () {
         place();
       });
@@ -266,6 +280,10 @@
       dialog.classList.remove("is-closing", "is-expanded", "is-flipped");
       dialog.style.transform = dialog.style.height = dialog.style.maxHeight = "";
       expanded = false;
+      // Decided before the dialog closes: closing hands focus back natively, after which focus
+      // no longer says whether it was ours to return.
+      var a = document.activeElement;
+      var ours = !a || a === document.body || dialog.contains(a);
       if (dialog.open) dialog.close();
       lock(false);
       if (scrim) {
@@ -275,9 +293,8 @@
       }
       if (opener) opener.setAttribute("aria-expanded", "false");
       if (open === handle) open = null;
-      // Focus back where it came from, unless someone has since taken it.
-      var a = document.activeElement;
-      if (!a || a === document.body || dialog.contains(a)) {
+      // Focus back where it came from, unless someone else had taken it.
+      if (ours) {
         var to = opts.returnFocus ? opts.returnFocus(opener) : opener;
         if (to && to.isConnected) to.focus({ preventScroll: true });
       }
@@ -297,20 +314,22 @@
         dialog.removeEventListener("transitionend", onEnd);
         if (gen === generation && dialog.classList.contains("is-closing")) finish(reason);
       };
+      // Only the exit's own transitions: a height settling or a theme's colour change ending
+      // must not end it early.
       var onEnd = function (e) {
-        if (e.target === dialog) done();
+        if (e.target === dialog && (e.propertyName === "translate" || e.propertyName === "opacity")) done();
       };
       dialog.addEventListener("transitionend", onEnd);
       closing = setTimeout(done, CLOSE_FALLBACK);
     }
 
     // Escape: the same exit as every other way out, not the dialog's instant one.
-    dialog.addEventListener("cancel", function (e) {
+    on(dialog, "cancel", function (e) {
       e.preventDefault();
       close("escape");
     });
     // Closed by something else (a form with method=dialog): clean up all the same.
-    dialog.addEventListener("close", function () {
+    on(dialog, "close", function () {
       // Not if it has been opened again since: the close event is a task of its own, and comes
       // after a reopening that was quicker than it.
       if (dialog.open) return;
@@ -318,12 +337,12 @@
     });
     // A tap outside lands on the dialog itself — and so does a tap in its own padding, so it is
     // the coordinates that decide, not the target.
-    dialog.addEventListener("click", function (e) {
+    on(dialog, "click", function (e) {
       if (e.target !== dialog || (e.clientX === 0 && e.clientY === 0 && e.detail === 0)) return;
       var r = dialog.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close("scrim");
     });
-    body.addEventListener(
+    on(body, 
       "scroll",
       function () {
         dialog.classList.toggle("scrolled", body.scrollTop > 0);
@@ -333,7 +352,7 @@
     if (opener && opts.wireOpener !== false) {
       opener.setAttribute("aria-expanded", "false");
       opener.setAttribute("aria-haspopup", "dialog");
-      opener.addEventListener("click", function () {
+      on(opener, "click", function () {
         if (dialog.open && !dialog.classList.contains("is-closing")) close("opener");
         else openSheet();
       });
@@ -352,11 +371,20 @@
       lock(phone());
       place();
     }
-    if (phoneQuery.addEventListener) phoneQuery.addEventListener("change", onBreakpoint);
+    on(phoneQuery, "change", onBreakpoint);
     function onResize() {
       if (dialog.open) place();
     }
-    root.addEventListener("resize", onResize);
+    on(root, "resize", onResize);
+    // A modal dialog does not stop the page scrolling under a popover: it follows its control.
+    on(
+      root,
+      "scroll",
+      function () {
+        if (dialog.open && !phone()) place();
+      },
+      { passive: true, capture: true }
+    );
 
     // --- The drag (phone only) ---
     // Down past a quarter (or 120px), or flicked: it closes. With detents, up grows it to full.
@@ -467,7 +495,8 @@
       if (!expanded) body.scrollTop = 0;
       // Settled: the stylesheet's own height takes over again.
       var gen2 = generation;
-      setTimeout(function () {
+      clearTimeout(settling);
+      settling = setTimeout(function () {
         if (gen2 !== generation || drag) return;
         dialog.classList.remove("is-settling");
         dialog.style.height = "";
@@ -476,6 +505,7 @@
       }, reducedMotion() ? 0 : 260);
     }
     function resetDrag(keepSettle) {
+      if (!keepSettle) clearTimeout(settling);
       if (drag && drag.pointerId != null && dialog.hasPointerCapture && dialog.hasPointerCapture(drag.pointerId)) {
         // A capture left behind rejects every pointerdown after the next opening.
         try {
@@ -498,7 +528,7 @@
       return e.clientY <= hb.bottom || head.contains(e.target);
     }
 
-    dialog.addEventListener("pointerdown", function (e) {
+    on(dialog, "pointerdown", function (e) {
       if (!phone() || drag || dialog.classList.contains("is-closing")) return;
       // A field keeps its own gesture. Anything else — a link, a button, a label — may start a
       // drag: a press only becomes one after 6px, and the click it would end in is swallowed
@@ -511,7 +541,7 @@
       begin(e.clientY, e.timeStamp, "pointer");
       drag.pointerId = e.pointerId;
     });
-    dialog.addEventListener("pointermove", function (e) {
+    on(dialog, "pointermove", function (e) {
       if (!drag || drag.via !== "pointer" || e.pointerId !== drag.pointerId) return;
       if (!drag.engaged) {
         if (Math.abs(e.clientY - drag.y0) < DRAG_ENGAGE) return;
@@ -532,15 +562,15 @@
       suppressClick = e.type === "pointerup";
       release(e.timeStamp, e.type !== "pointerup");
     }
-    dialog.addEventListener("pointerup", pointerEnd);
-    dialog.addEventListener("pointercancel", pointerEnd);
+    on(dialog, "pointerup", pointerEnd);
+    on(dialog, "pointercancel", pointerEnd);
     // The system took the gesture (an edge swipe, a call): not a release, it springs back. Only
     // the dialog's own capture: taking it from the element under the finger also fires this.
-    dialog.addEventListener("lostpointercapture", function (e) {
+    on(dialog, "lostpointercapture", function (e) {
       if (e.target !== dialog) return;
       if (drag && drag.via === "pointer" && drag.engaged && e.pointerId === drag.pointerId) release(e.timeStamp, true);
     });
-    dialog.addEventListener(
+    on(dialog, 
       "click",
       function (e) {
         if (!suppressClick) return;
@@ -557,7 +587,7 @@
     // will not let it be cancelled, but the moves keep coming; with no rubber band on the body
     // (overscroll-behavior: none) the scroll at the top moves nothing, and the sheet follows.
     var touch = null;
-    dialog.addEventListener(
+    on(dialog, 
       "touchstart",
       function (e) {
         if (!phone() || drag || e.touches.length > 1 || keepsGesture(e.target)) return (touch = null);
@@ -568,7 +598,7 @@
       },
       { passive: true }
     );
-    dialog.addEventListener(
+    on(dialog, 
       "touchmove",
       function (e) {
         var t = e.touches[0];
@@ -605,8 +635,8 @@
       if (!drag || drag.via !== "touch") return;
       release(e.timeStamp, e.type === "touchcancel");
     }
-    dialog.addEventListener("touchend", touchEnd);
-    dialog.addEventListener("touchcancel", touchEnd);
+    on(dialog, "touchend", touchEnd);
+    on(dialog, "touchcancel", touchEnd);
 
     present();
 
@@ -622,9 +652,17 @@
         return dialog.open && !dialog.classList.contains("is-closing");
       },
       destroy: function () {
-        finish("destroy");
-        root.removeEventListener("resize", onResize);
-        if (phoneQuery.removeEventListener) phoneQuery.removeEventListener("change", onBreakpoint);
+        // Undo create(): close without announcing a close that never was, drop every listener,
+        // and put the dialog back as it was found.
+        if (dialog.open) finish("destroy");
+        ac.abort();
+        clearTimeout(closing);
+        clearTimeout(settling);
+        if (title) dialog.insertBefore(title, head);
+        head.remove();
+        if (scrim && !(opts.scrim && opts.scrim.nodeType === 1)) scrim.remove();
+        dialog.classList.remove("sheet-core", "has-detents", "is-sheet", "is-pop");
+        if (open === handle) open = null;
       },
     };
     return handle;

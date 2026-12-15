@@ -24,6 +24,7 @@ test("settle: pulled past a quarter or flung, it goes; flicked back, it stays", 
       upShort: s({ height: 500, canExpand: true }),
       flickUp: s({ height: 420, canExpand: true, speed: -0.8 }),
       noRoom: s({ height: 600, canExpand: false }),
+      upFromBelow: s({ down: 40, canExpand: true, speed: -0.9 }),
     };
   });
   assert.deepEqual(r, {
@@ -36,6 +37,7 @@ test("settle: pulled past a quarter or flung, it goes; flicked back, it stays", 
     upShort: "rest",
     flickUp: "expand",
     noRoom: "rest", // nothing more to show: no near-empty full screen
+    upFromBelow: "rest", // pulled below rest and flicked back: rest, not a jump to full
   });
   await page.close();
 });
@@ -299,5 +301,141 @@ test("loads as a module too", async () => {
     return typeof m.create === "function" && m.default === window.SheetCore;
   });
   assert.ok(ok);
+  await page.close();
+});
+
+// --- Found in review (each fails without its fix) ---
+
+test("phone with detents: pulled up, the sheet grows under the finger, not only on release", async () => {
+  const page = await fixture(PHONE);
+  await page.tap("#open-long");
+  const s = await rect(page, "#long");
+  const cdp = await page.context().newCDPSession(page);
+  const x = 195;
+  const y = s.top + 120;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 15 * i }] });
+    await page.waitForTimeout(16);
+  }
+  const mid = await rect(page, "#long");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+  assert.ok(mid.height > s.height + 100, `taller mid-drag (${s.height} → ${mid.height})`);
+  await page.close();
+});
+
+test("desktop: a popover follows its control when the page scrolls under it", async () => {
+  const page = await fixture(DESKTOP);
+  await page.evaluate(() => {
+    document.querySelector("header").style.cssText = "position:absolute;top:200px;left:0;right:0";
+  });
+  await page.click("#open-short");
+  await page.mouse.wheel(0, 150);
+  await page.waitForTimeout(200);
+  const b = await rect(page, "#open-short");
+  const s = await rect(page, "#short");
+  assert.ok(Math.abs(s.top - (b.bottom + 8)) <= 1, `still under the button (${s.top} vs ${b.bottom + 8})`);
+  await page.close();
+});
+
+test("a reopening during the exit leaves one size observer, not one per opening", async () => {
+  const page = await fixture(PHONE, { motion: true });
+  await page.evaluate(() => {
+    window.live = 0;
+    const RO = window.ResizeObserver;
+    window.ResizeObserver = class extends RO {
+      constructor(fn) {
+        super(fn);
+        window.live++;
+      }
+      disconnect() {
+        window.live--;
+        super.disconnect();
+      }
+    };
+  });
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => sheets.short.open());
+    await page.waitForTimeout(50);
+    await page.evaluate(() => sheets.short.close());
+    await page.waitForTimeout(30);
+  }
+  await page.evaluate(() => sheets.short.open());
+  assert.equal(await page.evaluate(() => live), 1);
+  await page.close();
+});
+
+test("returnFocus decides where focus goes after closing", async () => {
+  const page = await fixture(DESKTOP);
+  await page.evaluate(() => {
+    sheets.short.destroy();
+    sheets.short = SheetCore.create(document.getElementById("short"), {
+      opener: document.getElementById("open-short"),
+      returnFocus: () => document.getElementById("open-long"),
+    });
+  });
+  await page.click("#open-short");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "open-long");
+  await page.close();
+});
+
+test("with motion: a colour transition ending does not cut the exit short", async () => {
+  const page = await fixture(DESKTOP, { motion: true });
+  await page.evaluate(() => {
+    const d = document.getElementById("short");
+    d.style.transition = "translate .16s, opacity .3s, background-color 20ms";
+  });
+  await page.click("#open-short");
+  await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    sheets.short.close();
+    document.getElementById("short").style.backgroundColor = "pink";
+  });
+  await page.waitForTimeout(100);
+  assert.ok(await isOpen(page, "short"), "still leaving at 100ms");
+  await page.waitForFunction(() => !document.getElementById("short").open);
+  await page.close();
+});
+
+// This one does not fell the code before its fix: the stale settle timer did clear the cap, but
+// the body's ResizeObserver re-placed the popover a frame later. The timer is tracked anyway, and
+// this guards the end state, not the mechanism.
+test("a drag settling as the window widens does not undo the popover's height cap", async () => {
+  const page = await fixture(PHONE, { motion: true }); // with motion, so the settle takes time
+  await page.waitForTimeout(50);
+  await page.tap("#open-long");
+  await page.waitForTimeout(400);
+  const s = await rect(page, "#long");
+  await swipe(page, 195, s.top + 10, 30);
+  await page.setViewportSize({ width: 1000, height: 300 });
+  await page.waitForTimeout(400);
+  const after = await rect(page, "#long");
+  assert.ok(after.bottom <= 300, `inside the window (${after.bottom})`);
+  await page.close();
+});
+
+test("destroy on a closed sheet announces nothing and puts the dialog back", async () => {
+  const page = await fixture(DESKTOP);
+  const r = await page.evaluate(() => {
+    const d = document.getElementById("short");
+    const ev = [];
+    d.addEventListener("sheet:close", () => ev.push("close"));
+    sheets.short.destroy();
+    const after = { ev: ev.slice(), head: !!d.querySelector(".sheet-head"), title: d.querySelector(":scope > .sheet-title")?.textContent, cls: d.className, log: window.log.slice() };
+    const again = SheetCore.create(d, { opener: document.getElementById("open-short") });
+    again.open();
+    after.named = document.getElementById(d.getAttribute("aria-labelledby"))?.textContent;
+    after.heads = d.querySelectorAll(".sheet-head").length;
+    return after;
+  });
+  assert.deepEqual(r.ev, []);
+  assert.deepEqual(r.log, []);
+  assert.equal(r.head, false);
+  assert.equal(r.title, "Short");
+  assert.equal(r.cls, "");
+  assert.equal(r.named, "Short");
+  assert.equal(r.heads, 1);
   await page.close();
 });

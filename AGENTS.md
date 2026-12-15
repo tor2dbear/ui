@@ -25,7 +25,8 @@ to each project. Read [`README.md`](README.md) first.
 
 ## How projects get it
 
-`node scripts/vendor.mjs sheet <dir>` copies the files with a `MANIFEST.json` and a `check.mjs`.
+`node scripts/vendor.mjs sheet <dir>` copies the committed files with a `MANIFEST.json` (version
+and source commit) and a `check.mjs` that knows which files to expect.
 The project runs `node <dir>/check.mjs` in its gate, so a copy edited in place fails there. A
 release of this repo reaches each project as a pull request of its own, where that project's
 tests decide. A change one project needs is made here.

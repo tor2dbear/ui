@@ -28,7 +28,8 @@ var sheet = SheetCore.create(document.getElementById("settings"), {
   onOpen: function () {},         // before it shows: draw or refresh the content
   onClose: function (reason) {},  // escape | scrim | drag | button | opener | api | replaced | destroy
 });
-sheet.open(); sheet.close(); sheet.isOpen; sheet.refit(); sheet.destroy();
+sheet.open(); sheet.close(); sheet.isOpen; sheet.refit();
+sheet.destroy();                  // undoes create(): listeners, head, scrim, classes
 SheetCore.closeAll(); SheetCore.current;
 ```
 
@@ -49,8 +50,8 @@ they apply, so `dvh`, `rem` and `calc()` all work and the numbers are never writ
 
 ## Decisions, and where they came from
 
-Each one was paid for on a device in one of the projects. Each has a test in
-`tests/sheet.test.mjs`.
+Each one was paid for on a device in one of the projects. Those marked *(untested)* have no
+test in `tests/sheet.test.mjs` yet; every other one does.
 
 - **One at a time.** Opening a sheet closes the one that is open. Stacked sheets were a bug in
   every project that had them (roadmap: "S/P/A/L stacks a second sheet on the first, and one
@@ -79,17 +80,35 @@ Each one was paid for on a device in one of the projects. Each has a test in
 - **A drag that moved never ends in a click**; only after a pointer up, since a cancel makes no
   click (portfolio).
 - **A pointer capture is released on close**, or every pointerdown after the next opening is
-  refused (portfolio). And only the dialog's own capture loss counts as a cancel: taking capture
-  from the element under the finger fires the same event.
+  refused (portfolio) *(untested)*. And only the dialog's own capture loss counts as a cancel:
+  taking capture from the element under the finger fires the same event (every drag test fails
+  without it).
 - **A stale exit cannot close a reopening** (portfolio's `openGeneration`), and the native
   `close` event, which arrives as a task of its own, is ignored once the dialog is open again
-  (Margin).
+  (Margin) *(the second is untested)*. The exit ends on its own transitions only, `translate`
+  and `opacity`: a height settling or a theme's colour change must not end it early.
+- **A drag owns the sheet's size.** Nothing re-places a sheet while a finger is on it, or the
+  stylesheet's rest height caps a sheet being pulled up until the finger lifts.
 - **`translate` animates entering and leaving, `transform` belongs to the drag**, so the two
   compose (Margin).
 - **The home indicator's room is padding inside the sheet**, not a gap under it (Margin).
 - **A popover flips above a control low in the window** rather than being capped to a sliver
   (roadmap). In the top layer nothing clips it but the window, so roadmap's clip-box walk is not
   needed here.
+
+## What being modal means
+
+The dialog is modal in both presentations, which is what makes the shape change on a turned
+phone cheap and gives the focus trap. It also means, while it is open:
+
+- **The rest of the page is inert.** A click on a link behind a popover only closes the popover;
+  the control that opened it cannot be pressed again until the exit has finished (about 0.3s).
+- **Anything the page shows on top must live inside the dialog** to be pressed or read by a
+  screen reader — a toast, for instance. `SheetCore.current.el` is the open dialog to put it in.
+- **The page still scrolls under a popover** (a modal dialog does not stop it); the popover
+  follows its control. Under a sheet the page is locked.
+- **A sheet needs a visible way out** for screen-reader and switch users, whose only other one
+  is the system's escape gesture: use `closeButton: true` unless the sheet has its own.
 
 ## Not yet
 
