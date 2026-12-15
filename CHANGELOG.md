@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] — 2026-12-15
+
+The first shared core: one surface that is a popover on a wide screen and a bottom sheet on a phone, drawn from the sheets in Margin, portfolio and roadmap. Portfolio's settings panel is its first user.
+
 ### Added
 
 - `sheet/`: sheet-core, one surface in two presentations — an anchored popover on a wide screen,
@@ -16,4 +20,5 @@ All notable changes to this project are documented here. The format follows
 - `scripts/vendor.mjs`: copies a component into a project with a manifest, and checks that a
   vendored copy is unchanged.
 
-[Unreleased]: https://github.com/tor2dbear/ui/commits/main
+[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/tor2dbear/ui/releases/tag/v0.1.0
