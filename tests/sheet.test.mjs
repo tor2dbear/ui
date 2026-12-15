@@ -439,3 +439,27 @@ test("destroy on a closed sheet announces nothing and puts the dialog back", asy
   assert.equal(r.heads, 1);
   await page.close();
 });
+
+test("phone: something the page puts in the open dialog (a toast) is pressable and starts no drag", async () => {
+  const page = await fixture(PHONE);
+  await page.tap("#open-short");
+  await page.evaluate(() => {
+    const t = document.createElement("button");
+    t.id = "toast";
+    t.textContent = "Toast";
+    t.setAttribute("popover", "manual");
+    // touch-action: none, like a toast with a swipe of its own (portfolio's): the browser does not
+    // take the gesture, so only the sheet's own rule keeps it from becoming a drag.
+    t.style.cssText = "position:fixed;inset:auto;top:440px;left:20px;margin:0;width:200px;height:40px;touch-action:none";
+    t.onclick = () => (window.toasted = true);
+    SheetCore.current.el.appendChild(t);
+    t.showPopover();
+  });
+  await swipe(page, 120, 460, 200);
+  await page.waitForTimeout(300);
+  assert.ok(await isOpen(page, "short"), "a swipe on it did not pull the sheet away");
+  await page.tap("#toast");
+  assert.ok(await page.evaluate(() => window.toasted), "pressable");
+  assert.ok(await isOpen(page, "short"), "and pressing it did not close the sheet");
+  await page.close();
+});

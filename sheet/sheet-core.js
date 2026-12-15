@@ -534,6 +534,9 @@
       // drag: a press only becomes one after 6px, and the click it would end in is swallowed
       // then. A resting sheet full of links (a menu) must still be pulled down from anywhere.
       if (keepsGesture(e.target)) return;
+      // Only the sheet's own parts: something a page put in the dialog to stay pressable above it
+      // (a toast, in the top layer, over the head) has gestures of its own.
+      if (!head.contains(e.target) && !body.contains(e.target)) return;
       if (e.pointerType === "mouse" && !onHead(e)) return;
       suppressClick = false;
       var bodyRest = detents && !expanded && body.contains(e.target);
