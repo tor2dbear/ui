@@ -463,3 +463,16 @@ test("phone: something the page puts in the open dialog (a toast) is pressable a
   assert.ok(await isOpen(page, "short"), "and pressing it did not close the sheet");
   await page.close();
 });
+
+test("phone: ✕ is pressable when the title is visually hidden and the head is shorter than it", async () => {
+  const page = await fixture(PHONE, { query: "?close&hidden-title" });
+  await page.tap("#open-short");
+  const hit = await page.locator("#short .sheet-close").evaluate((b) => {
+    const r = b.getBoundingClientRect();
+    return b.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 3));
+  });
+  assert.ok(hit, "the ✕'s lower edge is the ✕'s, not the body's");
+  await page.tap("#short .sheet-close");
+  assert.equal(await isOpen(page, "short"), false);
+  await page.close();
+});

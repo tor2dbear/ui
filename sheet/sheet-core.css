@@ -39,7 +39,9 @@ dialog.sheet-core:focus { outline: none; }
 /* The scrim is a real element (see sheet-core.js); the backdrop only catches the tap outside. */
 dialog.sheet-core::backdrop { background: transparent; }
 
-.sheet-core > .sheet-head { flex: none; position: relative; }
+/* Above the body: a head whose title is visually hidden is shorter than its ✕, and the body,
+   later in the document, would otherwise paint over the ✕'s lower half and take its taps. */
+.sheet-core > .sheet-head { flex: none; position: relative; z-index: 1; }
 .sheet-core > .sheet-body {
   flex: 1 1 auto;
   min-height: 0;
