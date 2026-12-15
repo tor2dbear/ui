@@ -312,7 +312,10 @@
       // Decided before the dialog closes: closing hands focus back natively, after which focus
       // no longer says whether it was ours to return.
       var a = document.activeElement;
-      var ours = !a || a === document.body || dialog.contains(a);
+      // Closed natively (el.close(), a form with method=dialog), the browser has already handed
+      // focus back to the opener: that is its doing, not someone taking focus elsewhere.
+      var native = !dialog.open;
+      var ours = !a || a === document.body || dialog.contains(a) || (native && a === opener);
       if (dialog.open) dialog.close();
       lock(false);
       if (scrim) {

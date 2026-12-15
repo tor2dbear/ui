@@ -661,3 +661,18 @@ test("desktop: a popover whose control scrolls out of the window closes", async 
   assert.deepEqual(await log(page), ["short:scrolled"]);
   await page.close();
 });
+
+test("returnFocus is honoured when the sheet is closed natively", async () => {
+  const page = await fixture(DESKTOP);
+  await page.evaluate(() => {
+    sheets.short.destroy();
+    sheets.short = SheetCore.create(document.getElementById("short"), {
+      opener: document.getElementById("open-short"),
+      returnFocus: () => document.getElementById("open-long"),
+    });
+  });
+  await page.click("#open-short");
+  await page.evaluate(() => sheets.short.el.close());
+  await page.waitForFunction(() => document.activeElement.id === "open-long");
+  await page.close();
+});
