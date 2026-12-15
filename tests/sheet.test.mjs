@@ -476,3 +476,49 @@ test("phone: ✕ is pressable when the title is visually hidden and the head is 
   assert.equal(await isOpen(page, "short"), false);
   await page.close();
 });
+
+// --- Found by the outside review (Codex) ---
+
+test("with motion: another sheet opened during an exit stands alone, and keeps the page locked", async () => {
+  const page = await fixture(PHONE, { motion: true });
+  await page.tap("#open-short");
+  await page.waitForTimeout(400);
+  await page.evaluate(() => sheets.short.close());
+  await page.waitForTimeout(50);
+  await page.evaluate(() => sheets.long.open());
+  const now = await page.evaluate(() => ({
+    short: document.getElementById("short").open,
+    long: document.getElementById("long").open,
+  }));
+  assert.deepEqual(now, { short: false, long: true }, "the old one is gone at once");
+  await page.waitForTimeout(700);
+  assert.ok(await page.evaluate(() => document.documentElement.classList.contains("sheet-core-locked")), "still locked");
+  await page.close();
+});
+
+test("phone with detents and neither height set: the defaults are measured, so it grows under the finger", async () => {
+  const page = await fixture(PHONE);
+  await page.evaluate(() => {
+    const d = document.getElementById("long");
+    d.style.setProperty("--sheet-rest", "initial");
+    d.style.setProperty("--sheet-full", "initial");
+  });
+  await page.tap("#open-long");
+  const s = await rect(page, "#long");
+  // Mid-drag, not after the lift: a flick at release reaches full height either way, which is
+  // how a full height measured as 0 hid.
+  const cdp = await page.context().newCDPSession(page);
+  const x = 195;
+  const y = s.top + 60;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 10; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 10 * i }] });
+    await page.waitForTimeout(16);
+  }
+  const mid = await rect(page, "#long");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+  // The defaults leave 32px between rest (100dvh - 56px) and full (100dvh - 24px).
+  assert.ok(mid.height > s.height + 20, `taller mid-drag (${s.height} → ${mid.height})`);
+  await page.close();
+});

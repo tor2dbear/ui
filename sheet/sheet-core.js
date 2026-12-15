@@ -303,7 +303,13 @@
     }
 
     function close(reason, now) {
-      if (!dialog.open || dialog.classList.contains("is-closing")) return;
+      if (!dialog.open) return;
+      // An exit already running ends now when asked to: another sheet opening must not stand
+      // beside this one until its animation is over, or have its scroll lock undone by it.
+      if (dialog.classList.contains("is-closing")) {
+        if (now) finish(reason || "api");
+        return;
+      }
       reason = reason || "api";
       if (now || reducedMotion()) return finish(reason);
       // Out the way it came in; the scrim fades in step. A stale exit cannot close a reopening.
@@ -395,13 +401,13 @@
 
     function measure() {
       var h = dialog.getBoundingClientRect().height;
-      var full = detents ? resolvePx(dialog, "--sheet-full") : h;
+      var full = detents ? resolvePx(dialog, "--_full") : h;
       var rest = expanded ? Math.min(restHeight(), full) : h;
       return { startH: h, rest: rest, full: full };
     }
     function restHeight() {
       // What the sheet would be at rest: its content, up to --sheet-rest.
-      var cap = resolvePx(dialog, "--sheet-rest");
+      var cap = resolvePx(dialog, "--_rest");
       var inner = head.offsetHeight + bodyContent();
       return Math.min(inner, cap);
     }

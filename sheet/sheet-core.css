@@ -20,6 +20,10 @@ dialog.sheet-core {
   --_duration: var(--sheet-duration, 0.3s);
   --_ease: var(--sheet-ease, cubic-bezier(0.22, 1, 0.36, 1));
   --_gap: var(--sheet-gap, 0px);
+  /* The two heights, defaults included, in one place: sheet-core.js measures these, not
+     --sheet-rest/--sheet-full, so a project that sets neither still gets real numbers. */
+  --_rest: var(--sheet-rest, calc(100dvh - 56px));
+  --_full: var(--sheet-full, calc(100dvh - 24px));
   position: fixed;
   inset: auto;
   margin: 0;
@@ -69,10 +73,10 @@ dialog.sheet-core.is-sheet {
   bottom: var(--_gap);
   top: auto;
   width: auto;
-  max-height: var(--sheet-rest, calc(100dvh - 56px));
+  max-height: var(--_rest);
   border-radius: var(--_radius) var(--_radius) var(--sheet-radius-bottom, 0px) var(--sheet-radius-bottom, 0px);
 }
-dialog.sheet-core.is-sheet.is-expanded { height: var(--sheet-full, calc(100dvh - 24px)); max-height: var(--sheet-full, calc(100dvh - 24px)); }
+dialog.sheet-core.is-sheet.is-expanded { height: var(--_full); max-height: var(--_full); }
 .sheet-core.is-sheet > .sheet-body {
   /* The home indicator's room is padding inside the sheet, not a gap under it. */
   padding-bottom: max(16px, env(safe-area-inset-bottom));
