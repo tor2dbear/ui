@@ -63,8 +63,15 @@ dialog.sheet-core.is-pop {
   border: 1px solid var(--sheet-line, transparent);
   border-radius: var(--_radius);
 }
-.sheet-core.is-pop > .sheet-head > .sheet-grip,
-.sheet-core.is-pop > .sheet-head > .sheet-close { display: none; }
+.sheet-core.is-pop > .sheet-head > .sheet-grip { display: none; }
+/* The popover is modal too: its control is inert while it is open, so a switch or screen-reader
+   user needs a way out inside it. The ✕ stays in the tab order, out of sight until it has focus,
+   so a pointer user sees the popover as before. */
+.sheet-core.is-pop > .sheet-head > .sheet-close:not(:focus-visible) {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+.sheet-core.is-pop > .sheet-head > .sheet-close:focus-visible { z-index: 2; }
 
 /* --- Sheet: along the bottom. --- */
 dialog.sheet-core.is-sheet {

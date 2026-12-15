@@ -22,7 +22,7 @@ var sheet = SheetCore.create(document.getElementById("settings"), {
   detents: false,                 // true: rests at --sheet-rest, pulls up to --sheet-full
   scrim: true,                    // or an element of your own, or false
   lockScroll: true,               // phone only; or function (on) {} for a page whose scroller is not <html>
-  closeButton: false,             // ✕ in the head, on a phone
+  closeButton: false,             // ✕ in the head: shown on a phone; in a popover, out of sight until focused
   strings: { close: "Close" },
   returnFocus: null,              // function (opener) → element; default: the opener
   onOpen: function () {},         // before it shows: draw or refresh the content

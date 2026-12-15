@@ -140,7 +140,7 @@ test("phone: a sheet along the bottom, the page locked behind it, a scrim that i
   await page.close();
 });
 
-test("phone: ✕ when asked for, on a phone only", async () => {
+test("phone: ✕ when asked for; on a wider screen out of sight until focused", async () => {
   const page = await fixture(PHONE, { query: "?close" });
   await page.tap("#open-short");
   assert.ok(await page.locator("#short .sheet-close").isVisible());
@@ -150,7 +150,8 @@ test("phone: ✕ when asked for, on a phone only", async () => {
   await page.close();
   const wide = await fixture(DESKTOP, { query: "?close" });
   await wide.click("#open-short");
-  assert.equal(await wide.locator("#short .sheet-close").isVisible(), false);
+  const w = await wide.locator("#short .sheet-close").evaluate((b) => b.getBoundingClientRect().width);
+  assert.ok(w <= 1, `out of sight for a pointer (${w}px)`);
   await wide.close();
 });
 
@@ -582,5 +583,25 @@ test("a theme change while a sheet is open reaches its scrim", async () => {
   });
   await page.waitForTimeout(50);
   assert.equal(await colour(), "rgb(0, 128, 0)", "the new theme, not the one it opened in");
+  await page.close();
+});
+
+test("desktop: the popover's ✕ is reachable by keyboard and switch, out of sight for a pointer", async () => {
+  const page = await fixture(DESKTOP, { query: "?close" });
+  await page.click("#open-short");
+  const close = page.locator("#short .sheet-close");
+  const before = await close.evaluate((b) => {
+    const r = b.getBoundingClientRect();
+    return { w: r.width, display: getComputedStyle(b).display };
+  });
+  assert.notEqual(before.display, "none", "in the accessibility tree and the tab order");
+  assert.ok(before.w <= 1, "out of sight until focused");
+  // The sheet itself has focus on open; the first Tab reaches the ✕, first in the head.
+  await page.keyboard.press("Tab");
+  assert.ok(await page.evaluate(() => document.activeElement.classList.contains("sheet-close")), "first stop in the popover");
+  const w = await close.evaluate((b) => b.getBoundingClientRect().width);
+  assert.ok(w > 20, `visible once it has keyboard focus (${w})`);
+  await page.keyboard.press("Enter");
+  assert.equal(await isOpen(page, "short"), false, "and it closes the popover");
   await page.close();
 });
