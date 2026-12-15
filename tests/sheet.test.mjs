@@ -230,6 +230,24 @@ test("phone with detents: short content has nowhere to expand to", async () => {
   await page.close();
 });
 
+test("phone with detents: a resting sheet of links is pulled down from a link, and the link is not followed", async () => {
+  const page = await fixture(PHONE);
+  await page.tap("#open-long");
+  const r = await rect(page, "#long-body a:nth-child(3)");
+  await swipe(page, 195, r.top + 5, 250);
+  await page.waitForFunction(() => !document.getElementById("long").open);
+  assert.equal(await page.evaluate(() => location.hash), "", "no navigation");
+  await page.close();
+});
+
+test("a tap on a link in a sheet still follows it", async () => {
+  const page = await fixture(PHONE);
+  await page.tap("#open-long");
+  await page.tap("#long-body a:nth-child(2)");
+  assert.equal(await page.evaluate(() => location.hash), "#row-2");
+  await page.close();
+});
+
 test("a drag that moved does not end in a click", async () => {
   const page = await fixture(PHONE);
   await page.evaluate(() => {

@@ -500,9 +500,10 @@
 
     dialog.addEventListener("pointerdown", function (e) {
       if (!phone() || drag || dialog.classList.contains("is-closing")) return;
-      // A button or a link is pressed, not dragged; a field keeps its own gesture. A label may
-      // start a drag — the click it would end in is swallowed if it does.
-      if (e.target.closest("button, a") || keepsGesture(e.target)) return;
+      // A field keeps its own gesture. Anything else — a link, a button, a label — may start a
+      // drag: a press only becomes one after 6px, and the click it would end in is swallowed
+      // then. A resting sheet full of links (a menu) must still be pulled down from anywhere.
+      if (keepsGesture(e.target)) return;
       if (e.pointerType === "mouse" && !onHead(e)) return;
       suppressClick = false;
       var bodyRest = detents && !expanded && body.contains(e.target);
