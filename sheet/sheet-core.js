@@ -630,7 +630,6 @@
   }
 
   root.SheetCore = {
-    version: "0.1.0",
     create: create,
     closeAll: function (reason) {
       if (open) open.close(reason || "api", true);
