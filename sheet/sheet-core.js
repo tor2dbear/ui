@@ -254,7 +254,9 @@
 
     function openSheet() {
       if (dialog.open && !dialog.classList.contains("is-closing")) return;
-      if (open && open !== handle) open.close("replaced", true);
+      // Until nothing else is open: closing one runs its onClose and sheet:close, and either may open
+      // another sheet. A bound, so two sheets that open each other on close cannot spin.
+      for (var n = 0; open && open !== handle && n < 8; n++) open.close("replaced", true);
       clearTimeout(closing);
       generation++;
       resetDrag();

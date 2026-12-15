@@ -135,6 +135,9 @@ html.sheet-core-locked { overflow: hidden; }
 .sheet-scrim {
   position: fixed;
   inset: 0;
+  /* Over anything the page has stacked (a sticky header at z-index 1), under the dialog, which is in
+     the top layer above every z-index. */
+  z-index: 2147483647;
   background: var(--sheet-scrim, rgb(0 0 0 / 0.35));
   opacity: 0;
   pointer-events: none;

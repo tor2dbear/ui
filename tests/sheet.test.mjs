@@ -605,3 +605,47 @@ test("desktop: the popover's ✕ is reachable by keyboard and switch, out of sig
   assert.equal(await isOpen(page, "short"), false, "and it closes the popover");
   await page.close();
 });
+
+test("a sheet whose close opens another, replaced by a third, leaves only the third open", async () => {
+  const page = await fixture(DESKTOP);
+  await page.evaluate(() => {
+    sheets.short.el.addEventListener("sheet:close", function once() {
+      sheets.short.el.removeEventListener("sheet:close", once);
+      sheets.low.open();
+    });
+    sheets.short.open();
+    sheets.long.open();
+  });
+  const open = await page.evaluate(() => [...document.querySelectorAll("dialog")].filter((d) => d.open).map((d) => d.id));
+  assert.deepEqual(open, ["long"]);
+  assert.equal(await page.evaluate(() => SheetCore.current.el.id), "long");
+  await page.close();
+});
+
+test("phone: the scrim covers positioned page content with a z-index", async () => {
+  const page = await fixture(PHONE);
+  await page.evaluate(() => {
+    const h = document.querySelector("header");
+    h.style.cssText = "position:sticky;top:0;z-index:5;background:#fff";
+  });
+  await page.tap("#open-short");
+  // Hit testing cannot answer (the page behind a modal dialog is inert, scrim and header alike), so
+  // the question goes to the pixels: an opaque red scrim, a white header, and what is drawn there.
+  await page.evaluate(() => document.getElementById("short").style.setProperty("--sheet-scrim", "rgb(255, 0, 0)"));
+  await page.evaluate(() => sheets.short.close("api", true));
+  await page.tap("#open-short");
+  await page.waitForTimeout(100);
+  const png = await page.screenshot({ clip: { x: 200, y: 10, width: 1, height: 1 } });
+  const pixel = await page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + b64;
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = c.height = 1;
+    const g = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }, png.toString("base64"));
+  assert.ok(pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60, `the header is under the scrim: rgb(${pixel})`);
+  await page.close();
+});
