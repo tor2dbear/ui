@@ -422,7 +422,14 @@
       root,
       "scroll",
       function () {
-        if (dialog.open && !phone()) place();
+        if (!dialog.open || phone()) return;
+        // Scrolled out of the window with its control, a modal popover would be out of reach while
+        // the page stays inert: it closes instead, as roadmap's surfaces always have.
+        if (opener && opener.isConnected) {
+          var a = opener.getBoundingClientRect();
+          if (a.bottom < 0 || a.top > root.innerHeight) return close("scrolled", true);
+        }
+        place();
       },
       { passive: true, capture: true }
     );

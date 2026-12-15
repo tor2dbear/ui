@@ -26,7 +26,7 @@ var sheet = SheetCore.create(document.getElementById("settings"), {
   strings: { close: "Close" },
   returnFocus: null,              // function (opener) → element; default: the opener
   onOpen: function () {},         // before it shows: draw or refresh the content
-  onClose: function (reason) {},  // escape | scrim | drag | button | opener | api | replaced | destroy
+  onClose: function (reason) {},  // escape | scrim | drag | button | opener | scrolled | api | replaced | destroy
 });
 sheet.open(); sheet.close(); sheet.isOpen; sheet.refit();
 sheet.destroy();                  // undoes create(): listeners, head, scrim, classes

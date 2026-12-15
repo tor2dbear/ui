@@ -649,3 +649,15 @@ test("phone: the scrim covers positioned page content with a z-index", async () 
   assert.ok(pixel[0] > 200 && pixel[1] < 60 && pixel[2] < 60, `the header is under the scrim: rgb(${pixel})`);
   await page.close();
 });
+
+test("desktop: a popover whose control scrolls out of the window closes", async () => {
+  const page = await fixture(DESKTOP);
+  await page.evaluate(() => {
+    document.querySelector("header").style.cssText = "position:absolute;top:200px;left:0;right:0";
+  });
+  await page.click("#open-short");
+  await page.mouse.wheel(0, 1200);
+  await page.waitForFunction(() => !document.getElementById("short").open);
+  assert.deepEqual(await log(page), ["short:scrolled"]);
+  await page.close();
+});
