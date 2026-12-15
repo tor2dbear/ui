@@ -522,3 +522,34 @@ test("phone with detents and neither height set: the defaults are measured, so i
   assert.ok(mid.height > s.height + 20, `taller mid-drag (${s.height} → ${mid.height})`);
   await page.close();
 });
+
+test("a sheet closed natively and replaced in the same task is still cleaned up", async () => {
+  const page = await fixture(PHONE);
+  await page.tap("#open-short");
+  await page.evaluate(() => {
+    sheets.short.el.close();
+    sheets.long.open();
+  });
+  await page.evaluate(() => sheets.long.close("api", true));
+  const r = await page.evaluate(() => ({
+    expanded: document.getElementById("open-short").getAttribute("aria-expanded"),
+    scrims: [...document.querySelectorAll(".sheet-scrim")].filter((s) => !s.hidden).length,
+  }));
+  assert.equal(r.expanded, "false", "the first opener is no longer expanded");
+  assert.equal(r.scrims, 0, "no scrim left showing");
+  await page.evaluate(() => sheets.short.open());
+  assert.ok(await page.evaluate(() => document.documentElement.classList.contains("sheet-core-locked")), "reopened, it locks the page again");
+  await page.close();
+});
+
+test("a --sheet-scrim set on the dialog colours its scrim", async () => {
+  const page = await fixture(PHONE);
+  await page.evaluate(() => document.getElementById("short").style.setProperty("--sheet-scrim", "rgb(255, 0, 0)"));
+  await page.tap("#open-short");
+  const bg = await page.evaluate(() => {
+    const s = [...document.querySelectorAll(".sheet-scrim")].find((x) => !x.hidden);
+    return getComputedStyle(s).backgroundColor;
+  });
+  assert.equal(bg, "rgb(255, 0, 0)");
+  await page.close();
+});

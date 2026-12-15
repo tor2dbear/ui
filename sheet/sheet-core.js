@@ -156,6 +156,7 @@
     }
 
     var generation = 0; // bumped on every open: a stale timer must not close a newer opening
+    var active = false; // opened and not yet finished: what finish() has to undo, however it closed
     var closing = 0;
     var settling = 0; // the timer that hands a settled drag's height back to the stylesheet
     var expanded = false;
@@ -254,6 +255,14 @@
       if (phone()) lock(true);
       if (scrim) {
         setDrag(null);
+        // The scrim lives on <body>, so a --sheet-scrim set on the dialog does not reach it by
+        // inheritance: hand the dialog's values over.
+        var cs = getComputedStyle(dialog);
+        ["--sheet-scrim", "--sheet-duration"].forEach(function (p) {
+          var v = cs.getPropertyValue(p).trim();
+          if (v) scrim.style.setProperty(p, v);
+          else scrim.style.removeProperty(p);
+        });
         scrim.hidden = false;
         scrim.classList.toggle("is-sheet", phone());
         // Next frame, so the fade has a start.
@@ -268,11 +277,13 @@
       });
       observer.observe(body);
       open = handle;
+      active = true;
       emit("sheet:open");
     }
 
     // The end of a close, whichever way it came: the dialog goes, and everything it set is undone.
     function finish(reason) {
+      active = false;
       clearTimeout(closing);
       if (observer) observer.disconnect();
       observer = null;
@@ -303,7 +314,13 @@
     }
 
     function close(reason, now) {
-      if (!dialog.open) return;
+      // Already closed natively (el.close(), a form with method=dialog) but not yet cleaned up:
+      // the close event is a task of its own, and another sheet opening first would otherwise
+      // leave this one's scrim, aria-expanded and lock behind.
+      if (!dialog.open) {
+        if (active) finish(reason || "api");
+        return;
+      }
       // An exit already running ends now when asked to: another sheet opening must not stand
       // beside this one until its animation is over, or have its scroll lock undone by it.
       if (dialog.classList.contains("is-closing")) {
@@ -339,7 +356,7 @@
       // Not if it has been opened again since: the close event is a task of its own, and comes
       // after a reopening that was quicker than it.
       if (dialog.open) return;
-      if (open === handle || dialog.classList.contains("is-closing")) finish("api");
+      if (active) finish("api");
     });
     // A tap outside lands on the dialog itself — and so does a tap in its own padding, so it is
     // the coordinates that decide, not the target.
