@@ -701,12 +701,9 @@ test("phone: a header drag that springs back keeps where the content was scrolle
   const body = page.locator("#menu-body");
   await body.evaluate((b) => (b.scrollTop = 200));
   const head = await page.locator("#menu .sheet-head").boundingBox();
-  const x = head.x + head.width / 2;
-  const y = head.y + 8;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (let i = 1; i <= 5; i++) await page.mouse.move(x, y + i * 8);
-  await page.mouse.up();
+  // A finger on the head, through the browser's own touch input; it pauses before lifting, so it is
+  // a short pull that springs back, not a flick.
+  await swipe(page, head.x + head.width / 2, head.y + 8, 40, { steps: 5, pause: 120 });
   await page.waitForTimeout(300);
   assert.ok(await isOpen(page, "menu"), "a short drag springs back");
   assert.equal(await body.evaluate((b) => b.scrollTop), 200);
@@ -722,13 +719,8 @@ test("phone with detents: brought down from full height by its head, the content
   assert.match(await page.getAttribute("#long", "class"), /is-expanded/);
   await page.locator("#long-body").evaluate((b) => (b.scrollTop = 300));
   const head = await page.locator("#long .sheet-head").boundingBox();
-  const x = head.x + head.width / 2;
-  const y = head.y + 8;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (let i = 1; i <= 10; i++) await page.mouse.move(x, y + i * 20);
-  await page.waitForTimeout(120); // a pause: not a flick
-  await page.mouse.up();
+  // Down 200px by a finger on the head, pausing before it lifts (not a flick): back to rest.
+  await swipe(page, head.x + head.width / 2, head.y + 8, 200, { steps: 10, pause: 120 });
   await page.waitForTimeout(400);
   const r = await page.evaluate(() => ({
     open: document.getElementById("long").open,
