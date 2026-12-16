@@ -64,7 +64,7 @@ test("phone: a level down has a way back named after the level above; the contro
   assert.equal(s.level, "down");
   assert.equal(s.current, "deeper");
   // and the level above, closing for the step, does not ask where focus should go back to
-  assert.deepEqual(s.log, ["menu:level"]);
+  assert.deepEqual(s.log, ["menu:level", "deeper:open:down:true"], "onOpen already sees the level and its way back");
   assert.ok(await page.evaluate(() => document.activeElement === document.getElementById("deeper")), "focus on the level, not the control");
   await page.click("#deeper .sheet-back");
   const b = await state(page);
@@ -257,5 +257,98 @@ test("openFrom a sheet that is not open is an ordinary opening", async () => {
   const s = await state(page);
   assert.equal(s.deeper, true);
   assert.equal(s.back, null);
+  assert.deepEqual(s.log, ["deeper:open:top:false"]);
+  await page.close();
+});
+
+test("closed, a level is not a level any more: it says top, and keeps nothing of the one above", async () => {
+  const page = await fixture(PHONE);
+  for (const how of ["escape", "back"]) {
+    await down(page);
+    if (how === "escape") await page.keyboard.press("Escape");
+    else await page.click("#deeper .sheet-back");
+    const r = await page.locator("#deeper").evaluate((d) => ({
+      level: sheets.deeper.level,
+      attr: d.getAttribute("data-level"),
+      held: d.style.getPropertyValue("--sheet-held"),
+      back: d.querySelector(".sheet-back").hidden,
+    }));
+    assert.deepEqual(r, { level: "top", attr: null, held: "", back: true }, how);
+    await page.evaluate(() => SheetCore.closeAll());
+  }
+  await page.close();
+});
+
+test("the level above destroyed, the way back is a way out: nothing broken comes back, the page is not left locked", async () => {
+  const page = await fixture(PHONE);
+  await down(page);
+  await page.evaluate(() => sheets.menu.destroy());
+  await page.click("#deeper .sheet-back");
+  const r = await page.evaluate(() => ({
+    menu: document.getElementById("menu").open,
+    deeper: document.getElementById("deeper").open,
+    locked: document.documentElement.classList.contains("sheet-core-locked"),
+    current: SheetCore.current,
+    expanded: document.getElementById("open-menu").getAttribute("aria-expanded"),
+  }));
+  assert.deepEqual(r, { menu: false, deeper: false, locked: false, current: null, expanded: "false" });
+  await page.close();
+});
+
+test("with motion: back pressed while the level is closing does not turn the close into a step back", async () => {
+  const page = await fixture(PHONE, { motion: true });
+  await page.click("#open-menu");
+  await page.waitForTimeout(350);
+  await page.click("#go-deeper");
+  await page.waitForTimeout(350);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => sheets.deeper.back());
+  await page.waitForTimeout(600);
+  const s = await state(page);
+  assert.equal(s.menu, false, "the level above does not come back");
+  assert.equal(s.expanded, "false");
+  assert.ok(s.log.includes("deeper:escape"), s.log.join());
+  await page.close();
+});
+
+test("with motion: a level's scrim does not fade in again, but fades out with the level", async () => {
+  const page = await fixture(PHONE, { motion: true });
+  await page.click("#open-menu");
+  await page.waitForTimeout(400);
+  await page.click("#go-deeper");
+  await page.waitForTimeout(50);
+  const scrim = () =>
+    page.evaluate(() => {
+      const s = [...document.querySelectorAll(".sheet-scrim")].find((x) => !x.hidden);
+      return s && { opacity: getComputedStyle(s).opacity, running: s.getAnimations().map((a) => a.transitionProperty) };
+    });
+  const opened = await scrim();
+  assert.equal(opened.opacity, "1", "the dim is there at once");
+  assert.deepEqual(opened.running, [], "and does not fade in again");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(30);
+  assert.deepEqual((await scrim()).running, ["opacity"], "closing, it fades with the sheet");
+  await page.close();
+});
+
+test("phone: turned across the breakpoint during a swipe back, nothing throws and the content is put back", async () => {
+  const page = await fixture(PHONE);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await down(page);
+  const box = await page.locator("#deeper .sheet-body .row:nth-child(2)").boundingBox();
+  const y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 40, y }] });
+  for (let i = 1; i <= 5; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 40 + i * 20, y }] });
+  await page.setViewportSize({ width: 900, height: 664 });
+  await page.waitForTimeout(100);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 180, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+  await page.waitForTimeout(300);
+  assert.deepEqual(errors, []);
+  assert.equal(await page.locator("#deeper .sheet-body").evaluate((b) => b.style.translate + b.style.opacity), "");
   await page.close();
 });

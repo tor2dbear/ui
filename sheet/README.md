@@ -115,7 +115,10 @@ A step into something (Margin: Settings → Statistics) is a sheet of its own, o
   content follows the finger and the frame stays, unless what is under the finger scrolls
   sideways itself; a second finger cancels it (Margin).
 
-Opened on its own (`open()`), a former level is a top level again. Roadmap re-titles one surface
+Opened on its own (`open()`), a former level is a top level again; closed any way but a step, it
+forgets the level above. Not yet with detents: a resting sheet with detents gives its body to the
+drag, so it offers no swipe back, and pulled down below its held height it does not follow the
+finger all the way. No project has a level with detents. Roadmap re-titles one surface
 in place instead of opening another; that model is not here yet.
 
 ## What being modal means

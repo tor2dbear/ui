@@ -166,7 +166,7 @@ html.sheet-core-locked { overflow: hidden; }
   dialog.sheet-core.is-pop.is-closing { opacity: 0; translate: 0 -6px; }
   dialog.sheet-core.is-settling { transition: transform 0.22s var(--_ease), height 0.22s var(--_ease), translate var(--_duration) var(--_ease); }
   .sheet-scrim { transition: opacity var(--sheet-duration, 0.3s) ease; }
-  .sheet-scrim.is-dragging, .sheet-scrim.is-level { transition: none; }
+  .sheet-scrim.is-dragging { transition: none; }
   /* A step between levels is the same sheet a step further in: it does not rise or fade in again,
      and what it holds comes in from the side the step went to. */
   @starting-style {

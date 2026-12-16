@@ -314,8 +314,8 @@
         darkQuery.addEventListener && darkQuery.addEventListener("change", syncScrim);
         scrim.hidden = false;
         scrim.classList.toggle("is-sheet", phone());
-        // A step between levels keeps the dim it had: the one above has just taken its own away.
-        scrim.classList.toggle("is-level", !!level);
+        // A step between levels keeps the dim it had: the one above has just taken its own away,
+        // and a scrim that comes out of hiding already open has no fade to run.
         if (level) scrim.classList.add("is-open");
         // Next frame, so the fade has a start.
         else
@@ -351,6 +351,8 @@
       // the level that opens next. (The browser's own close still hands focus to the control for a
       // moment on the way; returnFocus is not asked.)
       var stepping = reason === "level";
+      // Gone for good, a level is a level no more: what it knew about the one above goes with it.
+      if (!stepping) forgetLevel();
       // Decided before the dialog closes: closing hands focus back natively, after which focus
       // no longer says whether it was ours to return.
       var a = document.activeElement;
@@ -480,6 +482,11 @@
     );
 
     // --- Levels: a step into a sheet of its own, with a way back (Margin: Settings → Statistics) ---
+    function forgetLevel() {
+      setBack(null);
+      dialog.removeAttribute("data-level");
+      dialog.style.removeProperty("--sheet-held");
+    }
     function setBack(at) {
       back = at;
       backBtn.hidden = !at;
@@ -501,18 +508,24 @@
       var held = parent.el.offsetHeight;
       parent.close("level", true);
       dialog.style.setProperty("--sheet-held", held + "px");
-      openSheet({ dir: "down", anchor: from });
+      // Before it opens, so onOpen and sheet:open already see a level with a way back.
       setBack(at);
+      openSheet({ dir: "down", anchor: from });
     }
 
     // Back to the level it came from, scrolled where it was, and no lower than this one.
     function goBack() {
       var at = back;
-      if (!at || !dialog.open) return;
+      // Not while it is on its way out: an Escape or a tap outside already decided it closes.
+      if (!at || !dialog.open || dialog.classList.contains("is-closing")) return;
+      var up = levels.get(at.parent);
+      // The level above was destroyed: there is nothing to go back to, so this is a way out.
+      if (!up) return close("api");
       var from = anchor;
       var held = dialog.offsetHeight;
       close("level", true);
-      levels.get(at.parent).openLevel({ dir: "back", anchor: from }, held, at.top);
+      forgetLevel(); // left for the level above: this one is not a level any more
+      up.openLevel({ dir: "back", anchor: from }, held, at.top);
     }
 
     // Swiped right one level down: what the sheet holds follows the finger, the sheet itself stays,
@@ -532,11 +545,13 @@
         el.style.opacity = dx ? String(Math.max(0.3, 1 - Math.max(0, dx) / (dialog.offsetWidth || 1))) : "";
       });
     }
+    // Whatever a swipe left behind – the content moved, a spring back or a step back on its way.
     function endSwipe() {
+      var was = swiping || leaving;
       clearTimeout(leaving);
       leaving = 0;
-      if (swiping) slide(null);
       swiping = false;
+      if (was) slide(null);
     }
     // A box between the finger and the sheet that scrolls sideways keeps a sideways swipe.
     function scrollsSideways(target) {
@@ -676,6 +691,7 @@
       }
       drag = null;
       touch = null;
+      endSwipe(); // a turn across the breakpoint, a reopening: no swipe survives what ends a touch
       dialog.classList.remove("is-dragging", "is-pulling");
       if (!keepSettle) dialog.classList.remove("is-settling");
       if (scrim) scrim.classList.remove("is-dragging");
@@ -879,6 +895,7 @@
         // Closed natively but not yet finished (its close event is still queued, and about to be
         // aborted with every other listener): finish it here, or the page stays locked.
         if (dialog.open || active) finish("destroy");
+        levels.delete(handle);
         ac.abort();
         clearTimeout(closing);
         clearTimeout(settling);

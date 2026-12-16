@@ -48,14 +48,20 @@ export async function fixture(device = DESKTOP, { query = "", motion = false } =
 }
 
 // A finger, through the browser's own touch input: what it scrolls is the browser's decision.
+// Each event carries the time it would have at this pace (CDP's `timestamp`, which becomes the
+// event's timeStamp), so a drag's speed is the test's and not the machine's: under load, real
+// gaps between events grew past the 80ms that counts as a pause, and a flick read as a stop.
 export async function swipe(page, x, y, dy, { steps = 10, delay = 16, pause = 0 } = {}) {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  const t0 = Date.now() / 1000;
+  let t = t0;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }], timestamp: t });
   for (let i = 1; i <= steps; i++) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + (dy * i) / steps }] });
+    t = t0 + (i * Math.max(delay, 1)) / 1000;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + (dy * i) / steps }], timestamp: t });
     if (delay) await page.waitForTimeout(delay);
   }
   if (pause) await page.waitForTimeout(pause);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: t + pause / 1000 });
   await cdp.detach();
 }
