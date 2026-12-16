@@ -694,3 +694,39 @@ test("a sheet whose onOpen opens another is the one left open", async () => {
   assert.equal(await page.evaluate(() => SheetCore.current.el.id), "short");
   await page.close();
 });
+
+test("phone: a header drag that springs back keeps where the content was scrolled", async () => {
+  const page = await fixture(PHONE);
+  await page.tap("#open-menu");
+  const body = page.locator("#menu-body");
+  await body.evaluate((b) => (b.scrollTop = 200));
+  const head = await page.locator("#menu .sheet-head").boundingBox();
+  // A finger on the head, through the browser's own touch input; it pauses before lifting, so it is
+  // a short pull that springs back, not a flick.
+  await swipe(page, head.x + head.width / 2, head.y + 8, 40, { steps: 5, pause: 120 });
+  await page.waitForTimeout(300);
+  assert.ok(await isOpen(page, "menu"), "a short drag springs back");
+  assert.equal(await body.evaluate((b) => b.scrollTop), 200);
+  await page.close();
+});
+
+test("phone with detents: brought down from full height by its head, the content starts again from its top", async () => {
+  const page = await fixture(PHONE);
+  await page.tap("#open-long");
+  let s = await rect(page, "#long");
+  await swipe(page, 195, s.top + 120, -250);
+  await page.waitForTimeout(400);
+  assert.match(await page.getAttribute("#long", "class"), /is-expanded/);
+  await page.locator("#long-body").evaluate((b) => (b.scrollTop = 300));
+  const head = await page.locator("#long .sheet-head").boundingBox();
+  // Down 200px by a finger on the head, pausing before it lifts (not a flick): back to rest.
+  await swipe(page, head.x + head.width / 2, head.y + 8, 200, { steps: 10, pause: 120 });
+  await page.waitForTimeout(400);
+  const r = await page.evaluate(() => ({
+    open: document.getElementById("long").open,
+    expanded: document.getElementById("long").classList.contains("is-expanded"),
+    top: document.getElementById("long-body").scrollTop,
+  }));
+  assert.deepEqual(r, { open: true, expanded: false, top: 0 });
+  await page.close();
+});
