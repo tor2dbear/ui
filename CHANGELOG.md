@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-16
+
+A sheet that springs back keeps where it was scrolled.
+
 ### Fixed
 
 - A sheet dragged a little by its head and let go springs back where its content was scrolled, instead of jumping to the top. Only a sheet with detents brought down from full height starts again from its top.
@@ -32,6 +36,7 @@ The first shared core: one surface that is a popover on a wide screen and a bott
 - `scripts/vendor.mjs`: copies a component into a project with a manifest, and checks that a
   vendored copy is unchanged.
 
-[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/tor2dbear/ui/releases/tag/v0.2.1
 [0.2.0]: https://github.com/tor2dbear/ui/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tor2dbear/ui/releases/tag/v0.1.0
