@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Levels in a sheet: `openFrom(parent)` opens a sheet one level down, under the same control and at the same height, with a way back that returns to where the level above was scrolled – a button in the head, or a swipe right on a phone.
+
 ## [0.1.0] — 2026-12-15
 
 The first shared core: one surface that is a popover on a wide screen and a bottom sheet on a phone, drawn from the sheets in Margin, portfolio and roadmap. Portfolio's settings panel is its first user.

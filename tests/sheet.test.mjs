@@ -456,7 +456,9 @@ test("phone: something the page puts in the open dialog (a toast) is pressable a
     SheetCore.current.el.appendChild(t);
     t.showPopover();
   });
-  await swipe(page, 120, 460, 200);
+  // Slow: a fast one leaves the browser a fling to stop, and the next tap only stops it. 200px is past
+  // a quarter of the sheet, so a drag it started would close the sheet at any speed.
+  await swipe(page, 120, 460, 200, { delay: 40 });
   await page.waitForTimeout(300);
   assert.ok(await isOpen(page, "short"), "a swipe on it did not pull the sheet away");
   await page.tap("#toast");

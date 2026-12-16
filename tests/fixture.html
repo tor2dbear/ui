@@ -19,6 +19,7 @@
 <header>
   <button id="open-short" type="button">Short</button>
   <button id="open-long" type="button">Long</button>
+  <button id="open-menu" type="button">Menu</button>
 </header>
 <button id="low" type="button">Low</button>
 
@@ -39,6 +40,18 @@
   <div id="low-body"></div>
 </dialog>
 
+<dialog id="menu">
+  <h2 class="sheet-title">Menu</h2>
+  <div class="sheet-body" id="menu-body"><button type="button" id="go-deeper">Deeper</button></div>
+</dialog>
+
+<dialog id="deeper">
+  <h2 class="sheet-title">Deeper</h2>
+  <div class="row" id="wide" style="overflow-x:auto;white-space:nowrap"><span style="display:inline-block;width:900px">A row wider than the sheet</span></div>
+  <div class="row">Item A</div>
+  <div class="row">Item B</div>
+</dialog>
+
 <script src="/sheet/sheet-core.js"></script>
 <script>
   for (let i = 0; i < 40; i++) {
@@ -54,6 +67,12 @@
     r.className = "row";
     r.textContent = "Item " + (i + 1);
     document.getElementById("low-body").appendChild(r);
+  }
+  for (let i = 0; i < 30; i++) {
+    const r = document.createElement("div");
+    r.className = "row";
+    r.textContent = "Entry " + (i + 1);
+    document.getElementById("menu-body").appendChild(r);
   }
   window.log = [];
   const q = new URLSearchParams(location.search);
@@ -74,7 +93,18 @@
     low: SheetCore.create(document.getElementById("low-sheet"), {
       opener: document.getElementById("low"), phone, place: "below-start",
     }),
+    menu: SheetCore.create(document.getElementById("menu"), {
+      opener: document.getElementById("open-menu"), phone, closeButton: true,
+      onClose: (r) => log.push("menu:" + r),
+      returnFocus: (a) => (log.push("menu:returnFocus"), a),
+    }),
+    deeper: SheetCore.create(document.getElementById("deeper"), {
+      phone, closeButton: true, strings: { back: (n) => "Back to " + n },
+      onOpen: () => log.push("deeper:open:" + sheets.deeper.level + ":" + !document.querySelector("#deeper .sheet-back").hidden),
+      onClose: (r) => log.push("deeper:" + r),
+    }),
   };
+  document.getElementById("go-deeper").addEventListener("click", () => sheets.deeper.openFrom(sheets.menu));
 </script>
 </body>
 </html>

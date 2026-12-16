@@ -23,12 +23,14 @@ var sheet = SheetCore.create(document.getElementById("settings"), {
   scrim: true,                    // or an element of your own, or false
   lockScroll: true,               // phone only; or function (on) {} for a page whose scroller is not <html>
   closeButton: false,             // ✕ in the head: shown on a phone; in a popover, out of sight until focused
-  strings: { close: "Close" },
+  strings: { close: "Close", back: function (title) { return "Back to " + title; } },
   returnFocus: null,              // function (opener) → element; default: the opener
   onOpen: function () {},         // before it shows: draw or refresh the content
-  onClose: function (reason) {},  // escape | scrim | drag | button | opener | scrolled | api | replaced | destroy
+  onClose: function (reason) {},  // escape | scrim | drag | button | opener | scrolled | api | replaced | level | destroy
 });
 sheet.open(); sheet.close(); sheet.isOpen; sheet.refit();
+sheet.openFrom(parent);           // one level down from the open sheet `parent` (see Levels)
+sheet.back(); sheet.level;        // back up; "down" or "top"
 sheet.destroy();                  // undoes create(): listeners, head, scrim, classes
 SheetCore.closeAll(); SheetCore.current;
 ```
@@ -43,7 +45,8 @@ Structure is in `sheet-core.css`; everything visible is a custom property on the
 `--sheet-radius-bottom`, `--sheet-width`, `--sheet-gap`, `--sheet-rest`, `--sheet-full`,
 `--sheet-scrim`, `--sheet-duration`, `--sheet-ease`. The scrim's opacity follows a drag through
 `--sheet-drag` (0 in place, 1 gone). State classes: `.is-sheet`, `.is-pop`, `.is-expanded`,
-`.is-flipped`, `.is-dragging`, `.is-settling`, `.is-closing`, `.scrolled`.
+`.is-flipped`, `.is-dragging`, `.is-settling`, `.is-closing`, `.is-pulling`, `.scrolled`; a step
+between levels sets `[data-level="down" | "back"]`, and the way back is `.sheet-back` in the head.
 
 `--sheet-rest` and `--sheet-full` live only in the stylesheet: the script resolves them where
 they apply, so `dvh`, `rem` and `calc()` all work and the numbers are never written twice.
@@ -96,6 +99,28 @@ test in `tests/sheet.test.mjs` yet; every other one does.
   (roadmap). In the top layer nothing clips it but the window, so roadmap's clip-box walk is not
   needed here.
 
+## Levels
+
+A step into something (Margin: Settings → Statistics) is a sheet of its own, opened with
+`next.openFrom(parent)`. The level above closes with the reason `level`, and the one below:
+
+- **hangs from the same control** and keeps it expanded: a popover stays where it was, and a
+  control that collapsed and expanded again on the way would be announced twice;
+- **keeps the sheet's height** on a phone (`--sheet-held`, never past `--sheet-rest`): a height
+  belongs to the sheet, not to the level in it, as a navigation sheet in iOS keeps its height. A
+  turned phone, whose limit is lower, keeps the ✕ on the screen;
+- **does not rise again**: only what it holds comes in, from the side the step went to;
+- **has a way back**: `.sheet-back` in the head, named by `strings.back(title)` after the level
+  above, which comes back scrolled where it was. On a phone a swipe right does the same: the
+  content follows the finger and the frame stays, unless what is under the finger scrolls
+  sideways itself; a second finger cancels it (Margin).
+
+Opened on its own (`open()`), a former level is a top level again; closed any way but a step, it
+forgets the level above. Not yet with detents: a resting sheet with detents gives its body to the
+drag, so it offers no swipe back, and pulled down below its held height it does not follow the
+finger all the way. No project has a level with detents. Roadmap re-titles one surface
+in place instead of opening another; that model is not here yet.
+
 ## What being modal means
 
 The dialog is modal in both presentations, which is what makes the shape change on a turned
@@ -112,5 +137,5 @@ phone cheap and gives the focus trap. It also means, while it is open:
 
 ## Not yet
 
-Levels (a step into a sub-page with a way back and swipe-back) and keyboard avoidance are in
-Margin and roadmap respectively, and come in when a second project needs them here.
+Keyboard avoidance is in roadmap, and comes in when a second project needs it here. So does
+roadmap's level model: one surface re-titled in place.

@@ -20,6 +20,9 @@
 
   var open = null; // the one handle that is open: there is never a second
   var uid = 0;
+  // Per handle, what another handle needs for a step between levels: where it hangs from now, and
+  // a way to open it one level down or back up.
+  var levels = new WeakMap();
 
   function reducedMotion() {
     return root.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -93,6 +96,10 @@
     var phoneQuery = root.matchMedia(opts.phone || "(max-width: 640px)");
     var strings = opts.strings || {};
     var opener = opts.opener || null;
+    // What this opening hangs from: the opener, or — one level down — whatever the level above hung
+    // from. A level down is the same place, under the same control.
+    var anchor = opener;
+    var back = null; // one level down: { parent, top } — the handle it came from, and its scroll
     var detents = !!opts.detents;
     var id = ++uid;
     // Every listener create() adds goes through on(), so destroy() takes them all back at once.
@@ -122,6 +129,16 @@
     grip.className = "sheet-grip";
     grip.setAttribute("aria-hidden", "true");
     head.appendChild(grip);
+    // One level down: the way back to the sheet it came from. Hidden at the top level.
+    var backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.className = "sheet-back";
+    backBtn.hidden = true;
+    backBtn.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="m9 1.5 -5.5 5.5 5.5 5.5"/></svg>';
+    on(backBtn, "click", function () {
+      goBack();
+    });
+    head.appendChild(backBtn);
     if (title) {
       if (!title.id) title.id = "sheet-title-" + id;
       dialog.setAttribute("aria-labelledby", title.id);
@@ -211,8 +228,8 @@
       var h = dialog.offsetHeight;
       var vw = root.innerWidth;
       var vh = root.innerHeight;
-      var anchor = opener && opener.isConnected ? opener.getBoundingClientRect() : null;
-      if (!anchor) {
+      var at = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
+      if (!at) {
         // Not hung from anything: centred, 12vh down, or higher if that keeps a tall one inside.
         dialog.style.top = Math.round(Math.max(EDGE, Math.min(vh * 0.12, vh - h - EDGE))) + "px";
         dialog.style.left = Math.round(Math.max(EDGE, (vw - w) / 2)) + "px";
@@ -221,10 +238,10 @@
       }
       // Which side it hangs from is authored; which end, and whether it fits, is measured.
       var start = opts.place === "below-start";
-      var left = start ? anchor.left : anchor.right - w;
+      var left = start ? at.left : at.right - w;
       left = Math.min(Math.max(EDGE, left), vw - w - EDGE);
-      var below = vh - anchor.bottom - GAP - EDGE;
-      var above = anchor.top - GAP - EDGE;
+      var below = vh - at.bottom - GAP - EDGE;
+      var above = at.top - GAP - EDGE;
       // Flip rather than cap to a sliver: a control low in the window has no room below.
       var flip = h > below && above > below;
       var room = flip ? above : below;
@@ -233,7 +250,7 @@
         h = room;
       }
       dialog.classList.toggle("is-flipped", flip);
-      dialog.style.top = Math.round(flip ? anchor.top - GAP - h : anchor.bottom + GAP) + "px";
+      dialog.style.top = Math.round(flip ? at.top - GAP - h : at.bottom + GAP) + "px";
       dialog.style.left = Math.round(Math.max(EDGE, left)) + "px";
     }
 
@@ -258,12 +275,21 @@
       for (var n = 0; open && open !== handle && n < 8; n++) open.close("replaced", true);
     }
 
-    function openSheet() {
+    // `level`: null for an opening of its own; { dir: "down" | "back", anchor } for a step between
+    // levels, which is the same sheet a step further in or out — it does not rise again.
+    function openSheet(level) {
       if (dialog.open && !dialog.classList.contains("is-closing")) return;
       replaceCurrent();
       clearTimeout(closing);
       generation++;
       resetDrag();
+      anchor = level ? level.anchor : opener;
+      if (level) dialog.setAttribute("data-level", level.dir);
+      else {
+        dialog.removeAttribute("data-level");
+        dialog.style.removeProperty("--sheet-held");
+        setBack(null);
+      }
       dialog.classList.remove("is-closing", "is-expanded", "is-flipped", "scrolled");
       expanded = false;
       dialog.style.transform = dialog.style.height = "";
@@ -288,12 +314,16 @@
         darkQuery.addEventListener && darkQuery.addEventListener("change", syncScrim);
         scrim.hidden = false;
         scrim.classList.toggle("is-sheet", phone());
+        // A step between levels keeps the dim it had: the one above has just taken its own away,
+        // and a scrim that comes out of hiding already open has no fade to run.
+        if (level) scrim.classList.add("is-open");
         // Next frame, so the fade has a start.
-        root.requestAnimationFrame(function () {
-          if (dialog.open && !dialog.classList.contains("is-closing")) scrim.classList.add("is-open");
-        });
+        else
+          root.requestAnimationFrame(function () {
+            if (dialog.open && !dialog.classList.contains("is-closing")) scrim.classList.add("is-open");
+          });
       }
-      if (opener) opener.setAttribute("aria-expanded", "true");
+      if (anchor) anchor.setAttribute("aria-expanded", "true");
       if (observer) observer.disconnect(); // a reopening during the exit still has the last one
       observer = new ResizeObserver(function () {
         place();
@@ -308,6 +338,7 @@
     function finish(reason) {
       active = false;
       clearTimeout(closing);
+      endSwipe();
       if (observer) observer.disconnect();
       observer = null;
       themeWatch.disconnect();
@@ -316,13 +347,19 @@
       dialog.classList.remove("is-closing", "is-expanded", "is-flipped");
       dialog.style.transform = dialog.style.height = dialog.style.maxHeight = "";
       expanded = false;
+      // A step to another level is not a way out: the control stays expanded, and focus goes to
+      // the level that opens next. (The browser's own close still hands focus to the control for a
+      // moment on the way; returnFocus is not asked.)
+      var stepping = reason === "level";
+      // Gone for good, a level is a level no more: what it knew about the one above goes with it.
+      if (!stepping) forgetLevel();
       // Decided before the dialog closes: closing hands focus back natively, after which focus
       // no longer says whether it was ours to return.
       var a = document.activeElement;
       // Closed natively (el.close(), a form with method=dialog), the browser has already handed
       // focus back to the opener: that is its doing, not someone taking focus elsewhere.
       var native = !dialog.open;
-      var ours = !a || a === document.body || dialog.contains(a) || (native && a === opener);
+      var ours = !a || a === document.body || dialog.contains(a) || (native && a === anchor);
       if (dialog.open) dialog.close();
       lock(false);
       if (scrim) {
@@ -330,11 +367,11 @@
         scrim.hidden = true;
         setDrag(null);
       }
-      if (opener) opener.setAttribute("aria-expanded", "false");
+      if (anchor && !stepping) anchor.setAttribute("aria-expanded", "false");
       if (open === handle) open = null;
       // Focus back where it came from, unless someone else had taken it.
-      if (ours) {
-        var to = opts.returnFocus ? opts.returnFocus(opener) : opener;
+      if (ours && !stepping) {
+        var to = opts.returnFocus ? opts.returnFocus(anchor) : anchor;
         if (to && to.isConnected) to.focus({ preventScroll: true });
       }
       if (opts.onClose) opts.onClose(reason);
@@ -435,14 +472,94 @@
         if (!dialog.open || phone()) return;
         // Scrolled out of the window with its control, a modal popover would be out of reach while
         // the page stays inert: it closes instead, as roadmap's surfaces always have.
-        if (opener && opener.isConnected) {
-          var a = opener.getBoundingClientRect();
+        if (anchor && anchor.isConnected) {
+          var a = anchor.getBoundingClientRect();
           if (a.bottom < 0 || a.top > root.innerHeight) return close("scrolled", true);
         }
         place();
       },
       { passive: true, capture: true }
     );
+
+    // --- Levels: a step into a sheet of its own, with a way back (Margin: Settings → Statistics) ---
+    function forgetLevel() {
+      setBack(null);
+      dialog.removeAttribute("data-level");
+      dialog.style.removeProperty("--sheet-held");
+    }
+    function setBack(at) {
+      back = at;
+      backBtn.hidden = !at;
+      if (!at) return backBtn.removeAttribute("aria-label");
+      var t = at.parent.el.querySelector(".sheet-head > .sheet-title, :scope > .sheet-title");
+      var name = t ? t.textContent.trim() : "";
+      var label = typeof strings.back === "function" ? strings.back(name) : strings.back || (name ? "Back to " + name : "Back");
+      backBtn.setAttribute("aria-label", label);
+    }
+
+    // Opened one level down from `parent`, which closes: under the same control, at the height the
+    // sheet already had (on a phone, a sheet's height belongs to the sheet, not to the level in it,
+    // as a navigation sheet in iOS keeps its height), with a way back to where it was scrolled.
+    function openFrom(parent) {
+      var p = parent && levels.get(parent);
+      if (!p || !parent.isOpen || parent === handle) return openSheet(null);
+      var at = { parent: parent, top: parent.body.scrollTop };
+      var from = p.anchor();
+      var held = parent.el.offsetHeight;
+      parent.close("level", true);
+      dialog.style.setProperty("--sheet-held", held + "px");
+      // Before it opens, so onOpen and sheet:open already see a level with a way back.
+      setBack(at);
+      openSheet({ dir: "down", anchor: from });
+    }
+
+    // Back to the level it came from, scrolled where it was, and no lower than this one.
+    function goBack() {
+      var at = back;
+      // Not while it is on its way out: an Escape or a tap outside already decided it closes.
+      if (!at || !dialog.open || dialog.classList.contains("is-closing")) return;
+      var up = levels.get(at.parent);
+      // The level above was destroyed: there is nothing to go back to, so this is a way out.
+      if (!up) return close("api");
+      var from = anchor;
+      var held = dialog.offsetHeight;
+      close("level", true);
+      forgetLevel(); // left for the level above: this one is not a level any more
+      up.openLevel({ dir: "back", anchor: from }, held, at.top);
+    }
+
+    // Swiped right one level down: what the sheet holds follows the finger, the sheet itself stays,
+    // as a step back in iOS moves the page and not the frame around it.
+    var swiping = false;
+    var leaving = 0;
+    var xSpeed = dragSpeed();
+    function slide(dx, animate) {
+      [body, title].forEach(function (el) {
+        if (!el) return;
+        if (dx === null) {
+          el.style.transition = el.style.translate = el.style.opacity = "";
+          return;
+        }
+        el.style.transition = animate ? "translate .18s ease-out, opacity .18s ease-out" : "none";
+        el.style.translate = dx ? Math.max(0, dx) + "px 0" : "";
+        el.style.opacity = dx ? String(Math.max(0.3, 1 - Math.max(0, dx) / (dialog.offsetWidth || 1))) : "";
+      });
+    }
+    // Whatever a swipe left behind – the content moved, a spring back or a step back on its way.
+    function endSwipe() {
+      var was = swiping || leaving;
+      clearTimeout(leaving);
+      leaving = 0;
+      swiping = false;
+      if (was) slide(null);
+    }
+    // A box between the finger and the sheet that scrolls sideways keeps a sideways swipe.
+    function scrollsSideways(target) {
+      for (var el = target; el && el !== dialog; el = el.parentElement) {
+        if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true;
+      }
+      return false;
+    }
 
     // --- The drag (phone only) ---
     // Down past a quarter (or 120px), or flicked: it closes. With detents, up grows it to full.
@@ -574,6 +691,7 @@
       }
       drag = null;
       touch = null;
+      endSwipe(); // a turn across the breakpoint, a reopening: no swipe survives what ends a touch
       dialog.classList.remove("is-dragging", "is-pulling");
       if (!keepSettle) dialog.classList.remove("is-settling");
       if (scrim) scrim.classList.remove("is-dragging");
@@ -651,6 +769,15 @@
     on(dialog, 
       "touchstart",
       function (e) {
+        // A second finger during a swipe back is not a way on: the content springs back, and the
+        // touch is nobody's until every finger has lifted.
+        if (swiping) {
+          swiping = false;
+          slide(0, !reducedMotion());
+          leaving = setTimeout(function () {
+            if (!swiping) slide(null);
+          }, 200);
+        }
         if (!phone() || drag || e.touches.length > 1 || keepsGesture(e.target)) return (touch = null);
         if (!body.contains(e.target)) return (touch = null);
         if (detents && !expanded) return (touch = null); // the pointer path owns the resting body
@@ -663,6 +790,11 @@
       "touchmove",
       function (e) {
         var t = e.touches[0];
+        if (swiping) {
+          if (e.cancelable) e.preventDefault();
+          xSpeed.move(t.clientX, e.timeStamp);
+          return slide(t.clientX - touch.x, false);
+        }
         if (drag && drag.via === "touch") {
           if (e.cancelable) e.preventDefault();
           return follow(t.clientY, e.timeStamp);
@@ -672,7 +804,19 @@
           var dx = t.clientX - touch.x;
           var dy = t.clientY - touch.y;
           if (Math.abs(dx) < DRAG_ENGAGE && Math.abs(dy) < DRAG_ENGAGE) return;
-          if (Math.abs(dx) >= Math.abs(dy)) return (touch = null);
+          // Sideways is not a pull — but rightwards, one level down, it is the way back (unless
+          // what is under the finger scrolls sideways itself).
+          if (Math.abs(dx) >= Math.abs(dy)) {
+            if (dx > 0 && back && !scrollsSideways(e.target)) {
+              if (e.cancelable) e.preventDefault();
+              clearTimeout(leaving);
+              swiping = true;
+              xSpeed.start(touch.x, e.timeStamp);
+              slide(dx, false);
+              return;
+            }
+            return (touch = null);
+          }
           touch.axis = "y";
         }
         if (t.clientY > touch.last && body.scrollTop <= 0) {
@@ -692,6 +836,32 @@
       { passive: false }
     );
     function touchEnd(e) {
+      if (swiping) {
+        var x0 = touch.x;
+        var t = e.changedTouches && e.changedTouches[0];
+        var dx = Math.max(0, (t ? t.clientX : x0) - x0);
+        swiping = false;
+        touch = null;
+        var still = reducedMotion();
+        if (e.type === "touchcancel" || !flung(dx, dialog.offsetWidth / 3, xSpeed.end(e.timeStamp))) {
+          slide(0, !still);
+          leaving = setTimeout(function () {
+            if (!swiping) slide(null);
+          }, 200);
+          return;
+        }
+        // Out to the right, then the level it came from comes in from the left.
+        var gen = generation;
+        var done = function () {
+          leaving = 0;
+          slide(null);
+          if (gen === generation) goBack();
+        };
+        if (still) return done();
+        slide(dialog.offsetWidth, true);
+        leaving = setTimeout(done, 180);
+        return;
+      }
       touch = null;
       if (!drag || drag.via !== "touch") return;
       release(e.timeStamp, e.type === "touchcancel");
@@ -704,7 +874,14 @@
     var handle = {
       el: dialog,
       body: body,
-      open: openSheet,
+      open: function () {
+        openSheet(null);
+      },
+      openFrom: openFrom,
+      back: goBack,
+      get level() {
+        return back ? "down" : "top";
+      },
       close: function (reason, now) {
         close(reason || "api", now);
       },
@@ -718,6 +895,7 @@
         // Closed natively but not yet finished (its close event is still queued, and about to be
         // aborted with every other listener): finish it here, or the page stays locked.
         if (dialog.open || active) finish("destroy");
+        levels.delete(handle);
         ac.abort();
         clearTimeout(closing);
         clearTimeout(settling);
@@ -728,6 +906,16 @@
         if (open === handle) open = null;
       },
     };
+    levels.set(handle, {
+      anchor: function () {
+        return anchor;
+      },
+      openLevel: function (level, held, top) {
+        dialog.style.setProperty("--sheet-held", held + "px");
+        openSheet(level);
+        body.scrollTop = top;
+      },
+    });
     return handle;
   }
 
