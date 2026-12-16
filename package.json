@@ -1,6 +1,6 @@
 {
   "name": "tor2dbear-ui",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Shared UI cores for tor2dbear projects, vendored into each one.",
   "type": "module",
