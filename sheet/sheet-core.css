@@ -9,6 +9,7 @@
  *   --sheet-rest           the sheet's tallest resting height
  *   --sheet-full           the sheet's height when pulled up (detents)
  *   --sheet-scrim          the scrim's colour
+ *   --sheet-held           set by sheet-core one level down: the height the sheet already had
  *   --sheet-duration, --sheet-ease
  *
  * Everything a project styles inside lives in `.sheet-body`.
@@ -81,6 +82,9 @@ dialog.sheet-core.is-sheet {
   top: auto;
   width: auto;
   max-height: var(--_rest);
+  /* One level down a sheet keeps the height it had, never past its own limit: a turned phone, whose
+     limit is lower, must not push the sheet's top (and its ✕) off the screen. */
+  min-height: min(var(--sheet-held, 0px), var(--_rest));
   border-radius: var(--_radius) var(--_radius) var(--sheet-radius-bottom, 0px) var(--sheet-radius-bottom, 0px);
 }
 dialog.sheet-core.is-sheet.is-expanded { height: var(--_full); max-height: var(--_full); }
@@ -108,10 +112,13 @@ dialog.sheet-core.is-sheet.is-expanded { height: var(--_full); max-height: var(-
   background: currentColor;
   opacity: 0.25;
 }
-.sheet-core > .sheet-head > .sheet-close {
+.sheet-core > .sheet-head > .sheet-back[hidden] { display: none; }
+.sheet-core > .sheet-head > .sheet-back { left: 12px; }
+.sheet-core > .sheet-head > .sheet-close { right: 12px; }
+.sheet-core > .sheet-head > .sheet-close,
+.sheet-core > .sheet-head > .sheet-back {
   position: absolute;
   top: 12px;
-  right: 12px;
   width: 32px;
   height: 32px;
   padding: 9px;
@@ -121,6 +128,7 @@ dialog.sheet-core.is-sheet.is-expanded { height: var(--_full); max-height: var(-
   color: inherit;
   cursor: pointer;
 }
+.sheet-core > .sheet-head > .sheet-back svg,
 .sheet-core > .sheet-head > .sheet-close svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; display: block; }
 
 /* With detents the resting body does not pan: a drag there is the sheet's. Pinch-zoom stays, so
@@ -158,6 +166,20 @@ html.sheet-core-locked { overflow: hidden; }
   dialog.sheet-core.is-pop.is-closing { opacity: 0; translate: 0 -6px; }
   dialog.sheet-core.is-settling { transition: transform 0.22s var(--_ease), height 0.22s var(--_ease), translate var(--_duration) var(--_ease); }
   .sheet-scrim { transition: opacity var(--sheet-duration, 0.3s) ease; }
-  .sheet-scrim.is-dragging { transition: none; }
+  .sheet-scrim.is-dragging, .sheet-scrim.is-level { transition: none; }
+  /* A step between levels is the same sheet a step further in: it does not rise or fade in again,
+     and what it holds comes in from the side the step went to. */
+  @starting-style {
+    dialog.sheet-core.is-sheet[open][data-level],
+    dialog.sheet-core.is-pop[open][data-level] { opacity: 1; translate: none; }
+    dialog.sheet-core[open][data-level="down"] > .sheet-body,
+    dialog.sheet-core[open][data-level="down"] > .sheet-head > .sheet-title { opacity: 0; translate: 32px 0; }
+    dialog.sheet-core[open][data-level="back"] > .sheet-body,
+    dialog.sheet-core[open][data-level="back"] > .sheet-head > .sheet-title { opacity: 0; translate: -32px 0; }
+  }
+  dialog.sheet-core[data-level] > .sheet-body,
+  dialog.sheet-core[data-level] > .sheet-head > .sheet-title {
+    transition: translate 0.26s var(--_ease), opacity 0.2s ease-out;
+  }
 }
 dialog.sheet-core.is-dragging { transition: none; }
