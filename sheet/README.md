@@ -78,6 +78,9 @@ test in `tests/sheet.test.mjs` yet; every other one does.
   the band to the page's own pull-to-refresh (roadmap).
 - **With detents, the resting body does not pan but still pinch-zooms**, so magnification works
   for those who need it (portfolio). It scrolls once pulled up.
+- **A spring back keeps the scroll.** Only a sheet brought down from full height to rest starts its
+  content again from the top; a short drag that springs back leaves it where it was (Margin;
+  caught by Codex when Margin moved over).
 - **No full-height rest for short content** — it would rest as a near-empty full screen
   (portfolio).
 - **A drag that moved never ends in a click**; only after a pointer up, since a cancel makes no

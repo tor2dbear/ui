@@ -664,10 +664,13 @@
       }
       dialog.style.transform = "";
       setDrag(0);
+      var collapsing = expanded && action !== "expand";
       expanded = action === "expand";
       dialog.classList.toggle("is-expanded", expanded);
       dialog.style.height = (expanded ? d.full : Math.min(restHeight(), d.rest || restHeight())) + "px";
-      if (!expanded) body.scrollTop = 0;
+      // Back down to rest from full height, the content starts again from its top: at rest it does
+      // not scroll. A sheet that only sprang back keeps where it was scrolled (Margin's Settings).
+      if (collapsing) body.scrollTop = 0;
       // Settled: the stylesheet's own height takes over again.
       var gen2 = generation;
       clearTimeout(settling);

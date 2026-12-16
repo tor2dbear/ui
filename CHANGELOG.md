@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A sheet dragged a little by its head and let go springs back where its content was scrolled, instead of jumping to the top. Only a sheet with detents brought down from full height starts again from its top.
+
 ## [0.2.0] — 2026-12-16
 
 Levels: a step into a sheet of its own with a way back, from Margin, which moves onto the core with this release.
