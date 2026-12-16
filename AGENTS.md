@@ -31,6 +31,12 @@ The project runs `node <dir>/check.mjs` in its gate, so a copy edited in place f
 release of this repo reaches each project as a pull request of its own, where that project's
 tests decide. A change one project needs is made here.
 
+## Releases
+
+A release PR (`Release X.Y.Z`) is tagged and released by CI when it merges: `.github/workflows/check.yml`
+calls the shared `release` workflow after the tests, since nothing here is deployed. Then each project
+that needs the change vendors it in a pull request of its own.
+
 ## Tests
 
 `npm test`: Playwright in Chromium, through `tests/fixture.html`. Touch goes through
@@ -42,7 +48,4 @@ for reduced motion unless a test is about the motion.
 - **Not a Cloudflare project** (`.shared/rules/cloudflare.md`, `.shared/rules/new-project.md`):
   nothing is served or deployed; the product is files vendored into other repos. No
   `wrangler.jsonc`. Scaffolded by hand, since `new-project` makes a deployed Vite app.
-- **Tagged by hand** (`.shared/rules/versioning.md`): with no deploy there is no release
-  workflow to follow it, so a release is tagged after its PR merges, as that rule says for such
-  repos.
 - **Puck frontmatter** (`.shared/rules/roadmap.md`): not validated in the gate yet.
