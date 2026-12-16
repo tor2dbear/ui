@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-16
+
+Levels: a step into a sheet of its own with a way back, from Margin, which moves onto the core with this release.
+
 ### Added
 
 - Levels in a sheet: `openFrom(parent)` opens a sheet one level down, under the same control and at the same height, with a way back that returns to where the level above was scrolled – a button in the head, or a swipe right on a phone.
@@ -24,5 +28,6 @@ The first shared core: one surface that is a popover on a wide screen and a bott
 - `scripts/vendor.mjs`: copies a component into a project with a manifest, and checks that a
   vendored copy is unchanged.
 
-[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tor2dbear/ui/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tor2dbear/ui/releases/tag/v0.1.0
