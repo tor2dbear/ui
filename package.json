@@ -9,6 +9,6 @@
     "check": "node .shared/ci/fleet-check.mjs --no-tags && node scripts/vendor.mjs --self-check"
   },
   "devDependencies": {
-    "playwright": "1.63.0"
+    "playwright": "1.66.0"
   }
 }
