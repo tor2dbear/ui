@@ -604,3 +604,24 @@ test("where :modal is not understood either (Safari 15.4), a show with a dialog 
   assert.equal(await page.evaluate(() => toast.el.parentElement.id), "menu");
   await page.close();
 });
+
+test("moved while on screen it carries .is-moved, in and out of the sheet, until it is hidden – and a toast shown where it already lives does not", async () => {
+  const page = await open(DESKTOP);
+  const cls = () => page.evaluate(() => ({ parent: toast.el.parentElement.id || toast.el.parentElement.localName, moved: toast.el.classList.contains("is-moved") }));
+  await page.evaluate(() => toast.show("On screen", { duration: 10000 }));
+  await said(page, "On screen");
+  assert.deepEqual(await cls(), { parent: "body", moved: false });
+  await page.click("#open-menu");
+  await page.waitForFunction(() => toast.el.parentElement.id === "menu");
+  assert.deepEqual(await cls(), { parent: "menu", moved: true }, "into the sheet that opened over it");
+  await page.evaluate(() => document.getElementById("menu").close());
+  await page.waitForFunction(() => toast.el.parentElement === document.body);
+  assert.deepEqual(await cls(), { parent: "body", moved: true }, "and out again as it closes");
+  await page.evaluate(() => toast.hide(true));
+  assert.deepEqual(await cls(), { parent: "body", moved: false }, "gone once hidden");
+  await page.click("#open-menu");
+  await page.evaluate(() => toast.show("In the sheet", { duration: 10000 }));
+  await said(page, "In the sheet");
+  assert.deepEqual(await cls(), { parent: "menu", moved: false }, "a hidden toast moved before it shows has not been seen");
+  await page.close();
+});

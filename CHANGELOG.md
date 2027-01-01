@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Toast: `.is-moved` on a toast moved while it is on screen (into a sheet that opens, out of one that closes), so a project can leave out its entrance there instead of playing it again as a flicker.
+
 ## [0.4.1] — 2027-01-01
 
 The toast lives in an open sheet in older Safari too.
