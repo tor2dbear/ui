@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] — 2027-01-01
+
+The toast lives in an open sheet in older Safari too.
+
 ### Fixed
 
 - Toast: in browsers with dialogs but no Popover API (Safari 15.4–16) a toast shown while a modal sheet is open lives inside it, as it does elsewhere, rather than behind it where it could not be seen, pressed or heard.
@@ -56,7 +60,8 @@ The first shared core: one surface that is a popover on a wide screen and a bott
 - `scripts/vendor.mjs`: copies a component into a project with a manifest, and checks that a
   vendored copy is unchanged.
 
-[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/tor2dbear/ui/releases/tag/v0.4.1
 [0.4.0]: https://github.com/tor2dbear/ui/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tor2dbear/ui/releases/tag/v0.3.0
 [0.2.1]: https://github.com/tor2dbear/ui/releases/tag/v0.2.1
