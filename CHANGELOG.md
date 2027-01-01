@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] — 2027-01-01
+
+The toast says when its words are in, so a project can focus its action after a keyboard flow.
+
 ### Added
 
 - Toast: `show()` returns a promise that settles `true` once the words and the action are in the page, or `false` if another message or a hide came first – for focusing the action after a keyboard flow, now that the words arrive two frames after a toast comes out.
@@ -48,7 +52,8 @@ The first shared core: one surface that is a popover on a wide screen and a bott
 - `scripts/vendor.mjs`: copies a component into a project with a manifest, and checks that a
   vendored copy is unchanged.
 
-[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/tor2dbear/ui/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tor2dbear/ui/releases/tag/v0.3.0
 [0.2.1]: https://github.com/tor2dbear/ui/releases/tag/v0.2.1
 [0.2.0]: https://github.com/tor2dbear/ui/releases/tag/v0.2.0
