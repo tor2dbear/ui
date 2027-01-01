@@ -476,3 +476,37 @@ for (const [name, init] of [
     await page.close();
   });
 }
+
+test("two messages in one task: the second waits for the region too, rather than arriving before it is drawn", async () => {
+  const page = await open();
+  const first = await page.evaluate(() => {
+    toast.show("One");
+    toast.show("Two");
+    return toast.el.querySelector(".toast-body")?.textContent ?? "";
+  });
+  assert.equal(first, "", "nothing written in the task that reveals it");
+  const a = await ax(page);
+  assert.equal(a.ignored, false);
+  await said(page, "Two");
+  await page.close();
+});
+
+test("moved into a dialog that just opened, the next message waits for the region to be drawn there", async () => {
+  const page = await open(DESKTOP);
+  await page.evaluate(() => toast.show("One", { duration: 10000 }));
+  await said(page, "One");
+  const text = await page.evaluate(
+    () =>
+      new Promise((r) => {
+        document.getElementById("late").showModal();
+        // After the observer has moved it (its callback was queued first), before any frame.
+        queueMicrotask(() => {
+          toast.show("Two", { duration: 10000 });
+          r({ parent: toast.el.parentElement.id, text: toast.el.querySelector(".toast-body").textContent });
+        });
+      })
+  );
+  assert.deepEqual(text, { parent: "late", text: "" });
+  await said(page, "Two");
+  await page.close();
+});

@@ -74,6 +74,10 @@
     var leaving = 0;
     var writing = 0;
     var generation = 0;
+    // Rendered where it stands, in a frame since it was revealed or moved: only then may words go in
+    // at once. Not "not hidden": two shows in one task would otherwise write the second before the
+    // first reveal was ever drawn.
+    var rendered = false;
     var held = { pointer: false, focus: false };
 
     function popIn() {
@@ -120,6 +124,7 @@
       var to = modalDialog() || document.body;
       if (el.parentNode === to) return;
       to.appendChild(el);
+      rendered = false;
       // Moving a showing popover hides it: show it again where it now lives.
       if (!el.hidden) popIn();
     }
@@ -225,7 +230,7 @@
       clearTimeout(leaving);
       cancelAnimationFrame(writing);
       el.classList.remove("is-leaving");
-      var wasShown = !el.hidden && el.isConnected;
+      var wasShown = rendered && !el.hidden && el.isConnected;
       var from = el.parentNode;
       host();
       if (current && current.className) {
@@ -252,6 +257,7 @@
       writing = requestAnimationFrame(function () {
         writing = requestAnimationFrame(function () {
           if (gen !== generation) return;
+          rendered = true;
           write(content, o);
           arm();
         });
@@ -264,6 +270,7 @@
       cancelAnimationFrame(writing);
       el.classList.remove("is-leaving");
       el.hidden = true;
+      rendered = false;
       popOut();
       if (current && current.className) {
         el.classList.remove.apply(el.classList, classes(current.className).filter(function (c) {
