@@ -213,6 +213,9 @@
         if (action) action.focus({ preventScroll: true });
         else focusAway();
       }
+      // A focused action taken out fires no focusout: the hold is read again from where focus is,
+      // or the message that replaced it would never go.
+      held.focus = el.contains(document.activeElement);
     }
 
     function show(content, o) {
@@ -289,6 +292,8 @@
       });
       var done = function (e) {
         if (e && e.target !== el) return;
+        // All of its own, not the first to end: opacity may be done while translate is not.
+        if (e && el.getAnimations().some(function (a) { return a.playState === "running"; })) return;
         el.removeEventListener("transitionend", done);
         el.removeEventListener("animationend", done);
         if (gen === generation && el.classList.contains("is-leaving")) finish();

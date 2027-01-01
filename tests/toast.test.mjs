@@ -433,3 +433,31 @@ test("destroy puts a slot of the project's own back as it was found", async () =
   assert.deepEqual(r, { inDialog: "late", parent: "HEADER", cls: "mine", role: null, popover: null, text: "" });
   await page.close();
 });
+
+test("a focused action replaced by a message without one lets that message go on time", async () => {
+  const page = await open(DESKTOP);
+  // No returnFocus and no dialog: focus has nowhere to go. Chromium fires focusout when a focused
+  // element is removed; not every browser does, so the test takes it away before the toast sees it.
+  await page.evaluate(() => {
+    addEventListener("focusout", (e) => e.target.classList?.contains("toast-action") && e.stopImmediatePropagation(), true);
+    toast.destroy();
+    window.toast = ToastCore.create({ className: "demo" });
+    toast.show("Removed", { duration: 10000, action: { label: "Undo" } });
+  });
+  await said(page, "Removed");
+  await page.focus(".toast-core .toast-action");
+  await page.evaluate(() => toast.show("Plain", { duration: 300 }));
+  await page.waitForFunction(() => toast.el.hidden, null, { timeout: 2000 });
+  await page.close();
+});
+
+test("with motion: a leave of two transitions ends with the longer one, not the first to finish", async () => {
+  const page = await open(PHONE, { motion: true, query: "?two" });
+  await page.evaluate(() => toast.show("One", { duration: 50 }));
+  await said(page, "One");
+  await page.waitForFunction(() => toast.el.classList.contains("is-leaving"));
+  await page.waitForTimeout(450); // opacity (0.2s) is done; translate (0.8s) is not
+  assert.equal((await state(page)).hidden, false);
+  await page.waitForFunction(() => toast.el.hidden, null, { timeout: 3000 });
+  await page.close();
+});

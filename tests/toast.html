@@ -15,6 +15,8 @@
     padding: 10px 14px; border-radius: 10px; background: #222; color: #fff; }
   .toast-core[hidden] { display: none; }
   body.motion .toast-core { transition: opacity .2s ease-out; }
+  body.two .toast-core { transition: opacity .2s linear, translate .8s linear; }
+  body.two .toast-core.is-leaving { opacity: 0; translate: -50% 40px; }
   body.slow .toast-core { transition: opacity 1s linear; }
   body.slow .toast-core.is-leaving { opacity: 0; }
   body.slow .toast-core .toast-body { transition: color .05s; }
@@ -58,6 +60,7 @@
   const q = new URLSearchParams(location.search);
   if (q.has("motion")) document.body.classList.add("motion");
   if (q.has("slow")) document.body.classList.add("slow");
+  if (q.has("two")) document.body.classList.add("two");
   window.sheets = {
     menu: SheetCore.create(document.getElementById("menu"), { opener: document.getElementById("open-menu"), closeButton: true }),
     deeper: SheetCore.create(document.getElementById("deeper"), { closeButton: true }),
