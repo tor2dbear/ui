@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Toast: `show()` returns a promise that settles `true` once the words and the action are in the page, or `false` if another message or a hide came first – for focusing the action after a keyboard flow, now that the words arrive two frames after a toast comes out.
+
 ## [0.3.0] — 2027-01-01
 
 A second core: toast-core, one line at the edge that says what was done, heard by a screen reader and never under a sheet.
