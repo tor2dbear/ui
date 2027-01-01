@@ -1,0 +1,10 @@
+{
+  // The demo site at ui.tor2dbear.com: a page per core, built on the cores as they are in this repo.
+  // No build step: the repository root is served, minus .assetsignore, and scripts/check-served.mjs
+  // fails a deploy that would publish anything but the pages and the cores' own files.
+  "name": "ui",
+  "compatibility_date": "2027-01-01",
+  "preview_urls": true,
+  "assets": { "directory": "." },
+  "routes": [{ "pattern": "ui.tor2dbear.com", "custom_domain": true }]
+}

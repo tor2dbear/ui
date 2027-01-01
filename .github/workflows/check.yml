@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: node scripts/vendor.mjs --self-check
+      # The demo site serves the repository root: nothing but its pages and the cores' files.
+      - run: node scripts/check-served.mjs
       - run: npm test
 
   # Nothing is deployed here, so the tests are what a release waits for: a merge to main that

@@ -1,0 +1,98 @@
+/* The demo's own look: what a project would put around a core. Nothing here is part of a core. */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f5f2;
+  --surface: #fff;
+  --ink: #1c1d1f;
+  --muted: #6b6d72;
+  --line: #e2e0db;
+  --accent: #b5532a;
+  /* sheet-core reads these; a project sets them in its own stylesheet. */
+  --sheet-bg: var(--surface);
+  --sheet-fg: var(--ink);
+  --sheet-line: var(--line);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161718;
+    --surface: #222325;
+    --ink: #ececea;
+    --muted: #9a9ca1;
+    --line: #35373a;
+    --accent: #e0855a;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 96px max(20px, env(safe-area-inset-left));
+}
+h1 { font-size: 1.9rem; line-height: 1.15; margin: 0 0 8px; }
+h2 { font-size: 1.15rem; margin: 32px 0 8px; }
+p { margin: 0 0 12px; }
+.lead { color: var(--muted); }
+a { color: var(--accent); }
+code { font-size: 0.9em; }
+.crumb { display: inline-block; margin-bottom: 20px; text-decoration: none; }
+
+.cards { display: grid; gap: 12px; margin-top: 24px; }
+.card {
+  display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--surface); color: inherit; text-decoration: none;
+}
+.card strong { display: block; font-size: 1.1rem; }
+.card span { color: var(--muted); }
+
+.try { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+button.b {
+  font: inherit; font-size: 0.95rem; padding: 9px 14px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+}
+button.b.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (hover: hover) { button.b:hover { border-color: var(--muted); } }
+.note { font-size: 0.9rem; color: var(--muted); }
+.options { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0; font-size: 0.95rem; }
+.options label { display: inline-flex; gap: 6px; align-items: center; }
+
+/* Inside a sheet. The head (grip, ✕, ‹) is sheet-core's; laying out the title in it is the project's. */
+dialog .sheet-head .sheet-title { margin: 0; padding: 4px 64px 12px; text-align: center; font-size: 1.05rem; }
+dialog.is-pop .sheet-head .sheet-title { padding: 16px 20px 8px; text-align: left; }
+dialog .sheet-body { padding: 0 20px 20px; }
+dialog .row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+dialog .row:last-child { border-bottom: 0; }
+dialog .row button.b { width: 100%; text-align: left; }
+
+/* The toast's look and place: a project's own, here at the foot or at the top. */
+.toast {
+  left: 50%; translate: -50% 0;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: flex; gap: 14px; align-items: center;
+  padding: 10px 14px; border-radius: 12px;
+  background: var(--ink); color: var(--bg); box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
+  font-size: 0.95rem;
+}
+.toast.top { top: calc(16px + env(safe-area-inset-top)); bottom: auto; }
+.toast .toast-action {
+  font: inherit; font-weight: 650; border: 0; padding: 0; background: none;
+  color: var(--accent); text-decoration: none; cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast { transition: opacity 0.2s ease-out, translate 0.2s ease-out; }
+  @starting-style { .toast { opacity: 0; translate: -50% 10px; } }
+  @starting-style { .toast.top { translate: -50% -10px; } }
+  .toast.is-leaving { opacity: 0; }
+  /* Moved while on screen – into a sheet as it opens, out as it closes – it is already there:
+     no rise again (toast-core's .is-moved). */
+  .toast.is-moved { transition: none; }
+}
+/* Until its words are in (two frames after it comes out), unseen but present for a screen reader. */
+.toast:not(:has(.toast-body:not(:empty))) { opacity: 0; }

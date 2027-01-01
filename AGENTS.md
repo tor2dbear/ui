@@ -45,9 +45,27 @@ that needs the change vendors it in a pull request of its own.
 `Input.dispatchTouchEvent`, so what scrolls is the browser's decision, not the test's. Pages ask
 for reduced motion unless a test is about the motion.
 
+## The demo site
+
+`ui.tor2dbear.com` shows each core at work: `index.html` and a page per core in `demo/`, built on
+the cores as they are in this repository – so a branch's preview is the place to try a change on a
+phone before it is released. The pages' look is `demo/demo.css`, the demo's own, as a project's
+would be. A page that breaks with a core is a core that changed its contract: `tests/demo.test.mjs`
+drives each page on phone and desktop. A new core gets a page here and a card on the front page.
+
+What is served is the boundary. The Worker serves the repository root minus `.assetsignore`, and
+`scripts/check-served.mjs` requires every file to be served on purpose (`SERVED`) or excluded – in
+the gate (`npm run check`) and before every deploy (`predeploy`, `preversions:upload`). A change to
+`.assetsignore`, `SERVED`, the check or `wrangler.jsonc` gets a security review.
+
 ## Local deviations
 
-- **Not a Cloudflare project** (`.shared/rules/cloudflare.md`, `.shared/rules/new-project.md`):
-  nothing is served or deployed; the product is files vendored into other repos. No
-  `wrangler.jsonc`. Scaffolded by hand, since `new-project` makes a deployed Vite app.
+- **The product is not what is deployed** (`.shared/rules/cloudflare.md`,
+  `.shared/rules/new-project.md`): the cores are files vendored into other repos, and a release
+  follows the tests, not a deploy (see Releases). What Cloudflare serves is only the demo site.
+  Scaffolded by hand, since `new-project` makes a deployed Vite app.
+- **Workers Builds runs `npm run deploy` / `npm run versions:upload`** (`.shared/rules/cloudflare.md`
+  says `npx wrangler …`): the npm scripts are how `predeploy` / `preversions:upload` reach the
+  served-files check before every deploy, as in etapp-site. The build command is `npm run build`,
+  the same check, so a deploy command set to `npx wrangler deploy` by mistake is still guarded.
 - **Puck frontmatter** (`.shared/rules/roadmap.md`): not validated in the gate yet.

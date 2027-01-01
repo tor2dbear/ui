@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A demo site, ui.tor2dbear.com: a page per core to try on a phone and a computer, with a preview of each branch before a release.
+
 ## [0.5.0] — 2027-01-01
 
 A toast moved while on screen says so, so it does not flicker as a sheet opens or closes.
