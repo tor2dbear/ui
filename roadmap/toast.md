@@ -33,3 +33,9 @@ swipe in a chosen direction. 19 tests, each rule sabotage-checked.
 Since then, in the projects: both live bugs above were fixed in place before this (roadmap #70,
 margin #166). Moving the three onto the core is a pull request each. Left out on purpose: safe-area
 and placement stay in each project's stylesheet, since the three stand in three different places.
+
+## Sedan dess
+
+2027-01-01: without the Popover API the toast no longer stays on `<body>`. Under an open modal dialog it was
+behind it, inert and unheard (Codex on portfolio#339); now it lives inside the dialog as it does with
+popovers, and `:modal` is guarded for the Safari versions that lack it (toast/README.md).

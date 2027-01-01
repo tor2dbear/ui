@@ -261,16 +261,29 @@ test("with motion but no leave transition in the stylesheet, it goes at once", a
   await page.close();
 });
 
-test("without the Popover API it stays on <body>, and still shows and hides", async () => {
-  const page = await open(PHONE, { init: () => delete HTMLElement.prototype.showPopover });
-  assert.equal(await page.evaluate(() => toast.el.hasAttribute("popover")), false);
-  await page.click("#open-menu");
-  await page.evaluate(() => toast.show("Said", { duration: 200 }));
-  await said(page, "Said");
-  const s = await state(page);
-  assert.deepEqual([s.hidden, s.parent], [false, "body"], "inside a dialog it would be clipped by it");
-  await page.waitForFunction(() => toast.el.hidden, null, { timeout: 2000 });
-  await page.close();
+test("without the Popover API it lives inside the open modal dialog too – on <body> it would be inert behind it – and still shows and hides", async () => {
+  for (const device of [PHONE, DESKTOP]) {
+    const page = await open(device, { init: () => delete HTMLElement.prototype.showPopover });
+    assert.equal(await page.evaluate(() => toast.el.hasAttribute("popover")), false);
+    await page.evaluate(() => toast.show("Before", { duration: 10000 }));
+    await said(page, "Before");
+    assert.equal((await state(page)).parent, "body");
+    await page.click("#open-menu");
+    await page.waitForFunction(() => toast.el.parentElement.id === "menu");
+    await page.evaluate(() => toast.show("Said", { duration: 300 }));
+    await said(page, "Said");
+    const r = await page.evaluate(() => {
+      const b = toast.el.getBoundingClientRect();
+      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return { parent: toast.el.parentElement.id, reached: toast.el.contains(hit), inView: b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth };
+    });
+    assert.deepEqual(r, { parent: "menu", reached: true, inView: true }, "seen and pressed inside the dialog");
+    assert.equal((await ax(page)).ignored, false, "and a screen reader has it");
+    await page.waitForFunction(() => toast.el.hidden, null, { timeout: 2000 });
+    await page.evaluate(() => document.getElementById("menu").close());
+    await page.waitForFunction(() => toast.el.parentElement === document.body);
+    await page.close();
+  }
 });
 
 test("destroy takes back every listener and the slot it made", async () => {
@@ -553,5 +566,41 @@ test("destroyed while it waits for its words, its promise says false", async () 
     return Promise.race([p, new Promise((r) => setTimeout(() => r("never"), 2000))]);
   });
   assert.equal(v, false);
+  await page.close();
+});
+
+test("where :modal is not understood either (Safari 15.4), a show with a dialog open does not throw, and lives in the dialog", async () => {
+  const page = await open(PHONE, {
+    init: () => {
+      delete HTMLElement.prototype.showPopover;
+      const matches = Element.prototype.matches;
+      Element.prototype.matches = function (s) {
+        if (/:modal/.test(s)) throw new DOMException("':modal' is not a valid selector", "SyntaxError");
+        return matches.call(this, s);
+      };
+    },
+  });
+  await page.click("#open-menu");
+  const r = await page.evaluate(async () => {
+    try {
+      toast.show("Said", { duration: 10000 });
+    } catch (e) {
+      return { threw: e.message };
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return { parent: toast.el.parentElement.id };
+  });
+  assert.deepEqual(r, { parent: "menu" });
+  await said(page, "Said");
+  // A <details> opened outside it carries the same attribute: it is no dialog to live in.
+  await page.evaluate(() => {
+    const d = document.body.appendChild(document.createElement("details"));
+    d.innerHTML = "<summary>More</summary>More.";
+    d.open = true;
+  });
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 50)));
+  await page.evaluate(() => toast.show("Again", { duration: 10000 }));
+  await said(page, "Again");
+  assert.equal(await page.evaluate(() => toast.el.parentElement.id), "menu");
   await page.close();
 });
