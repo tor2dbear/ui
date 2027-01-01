@@ -1,13 +1,14 @@
 /*
  * toast-core — structure only. Where it stands, its colours and its motion are the project's:
- * position it with top/bottom/left/right on .toast-core (or the project's own class), and give
- * `.is-leaving` a transition if it should go out rather than vanish.
+ * position it with top/bottom/left/right on its own class, and give `.is-leaving` a transition if
+ * it should go out rather than vanish. Every rule here is inside :where(), so the project's rules
+ * win whatever order the stylesheets load in.
  *
  *   --toast-max   the widest it gets (default 32rem, never past the window less 32px)
  */
 
 /* A popover in the top layer: undo the browser's centred box first. */
-.toast-core {
+:where(.toast-core) {
   position: fixed;
   inset: auto;
   margin: 0;
@@ -18,5 +19,5 @@
   max-width: min(var(--toast-max, 32rem), calc(100vw - 32px));
   text-wrap: balance;
 }
-.toast-core[hidden] { display: none; }
-.toast-core > .toast-action { flex: none; }
+:where(.toast-core[hidden]) { display: none; }
+:where(.toast-core > .toast-action) { flex: none; }

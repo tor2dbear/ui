@@ -1,11 +1,11 @@
 /*
  * toast-core — one line at the edge that says what was done, now and then with a way back.
  *
- * The core owns the slot (there from load, so a screen reader hears it), where it lives (in the top
- * layer, and inside whatever modal dialog is open, so it is never under one and never inert), its
- * timing (a new message replaces the old and its timer; a pointer or focus on it holds it), one
- * optional action, and a swipe away. The project owns the words, any icon, the placement and the
- * look.
+ * The core owns the slot (a live region a screen reader already knows when the words arrive),
+ * where it lives (in the top layer, and inside whichever modal dialog is on top, so it is never
+ * under one and never inert), its timing (a new message replaces the old and its timer; a pointer
+ * or focus on it holds it), one optional action, and a swipe away. The project owns the words,
+ * any icon, the placement and the look.
  *
  * A classic script on purpose: it sets window.ToastCore, so it loads in a Hugo concat, from
  * file:// and as a module side effect (toast-core.mjs) alike. See README.md for where each rule
@@ -14,22 +14,23 @@
 (function (root) {
   "use strict";
 
-  var LEAVE_FALLBACK = 400; // ms: a leave transition whose end never comes still ends
   var SWIPE = 50; // px: a swipe this far, mostly in its direction, sends the toast away
+  var POPOVER = typeof HTMLElement !== "undefined" && "showPopover" in HTMLElement.prototype;
 
   function reducedMotion() {
     return root.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
-
-  var POPOVER = typeof HTMLElement !== "undefined" && "showPopover" in HTMLElement.prototype;
-
-  // The modal dialog that is open, if any: everything outside it is inert, and under the top layer.
-  function modalDialog() {
-    var open = document.querySelectorAll("dialog[open]");
-    for (var i = open.length - 1; i >= 0; i--) {
-      if (open[i].matches(":modal") && !open[i].classList.contains("is-closing")) return open[i];
+  function classes(s) {
+    return (s || "").split(/\s+/).filter(Boolean);
+  }
+  // Only a link a toast should open: the web, or somewhere on this site.
+  function safeHref(href) {
+    try {
+      var u = new URL(href, document.baseURI);
+      return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;
+    } catch (e) {
+      return null;
     }
-    return null;
   }
 
   function create(opts) {
@@ -44,17 +45,24 @@
       target.addEventListener(type, fn, opt);
     }
 
-    // --- The slot: there from load, a live region, empty and hidden until something is said. ---
-    // A region that only appears with its first message is not heard: screen readers announce a
-    // change to a region they already know (roadmap's toast was silent for that reason).
+    // --- The slot ---
+    var own = !opts.el;
     var el = opts.el || document.createElement("div");
-    el.classList.add("toast-core");
-    if (opts.className) el.classList.add.apply(el.classList, opts.className.split(/\s+/).filter(Boolean));
+    var found = {
+      parent: el.parentNode,
+      next: el.nextSibling,
+      popover: el.getAttribute("popover"),
+      role: el.getAttribute("role"),
+      live: el.getAttribute("aria-live"),
+      hidden: el.hidden,
+    };
+    var permanent = ["toast-core"].concat(classes(opts.className));
+    el.classList.add.apply(el.classList, permanent);
     el.setAttribute("role", "status");
     el.setAttribute("aria-live", "polite");
     el.hidden = true;
     // The top layer, where the browser has one: a modal sheet is in it, and a toast with a z-index
-    // is still under it. Without the Popover API (Safari before 17) it stays where it is.
+    // is still under it. Without the Popover API (Safari before 17) it stays on <body>.
     if (POPOVER) el.setAttribute("popover", "manual");
     if (!el.isConnected) document.body.appendChild(el);
 
@@ -64,13 +72,15 @@
     var current = null; // the options of the message on show now
     var timer = 0;
     var leaving = 0;
+    var writing = 0;
     var generation = 0;
+    var held = { pointer: false, focus: false };
 
     function popIn() {
       if (!POPOVER) return;
       try {
         // Dropped and added again even when already open: something opened in the top layer since
-        // (a sheet) would otherwise stand above it.
+        // (a popover menu) would otherwise stand above it (portfolio).
         if (el.matches(":popover-open")) el.hidePopover();
         el.showPopover();
       } catch (e) {
@@ -86,12 +96,27 @@
       }
     }
 
-    // --- Where it lives: inside the open modal dialog, or on <body>. ---
+    // --- Where it lives: inside the modal dialog on top, or on <body>. ---
     // Outside a modal dialog the toast can be seen (the top layer) but not pressed, swiped or read
-    // out: the page is inert (portfolio, Margin). Without the Popover API it stays on <body>: inside
-    // a dialog it would be clipped by it (Margin).
+    // out: the page is inert (portfolio, Margin). That holds for a sheet on its way out too, which
+    // is still open and modal until its exit ends (sheet-core's .is-closing): a toast confirming a
+    // choice made in the sheet is shown in that very moment. Which modal dialog is on top is the
+    // one opened last, not the last in the document, so the order they opened in is kept.
+    var order = []; // open modal dialogs, oldest first
+    function modalDialog() {
+      order = order.filter(function (d) {
+        return d.isConnected && d.open && d.matches(":modal");
+      });
+      document.querySelectorAll("dialog[open]").forEach(function (d) {
+        if (order.indexOf(d) < 0 && d.matches(":modal")) order.push(d);
+      });
+      return order[order.length - 1] || null;
+    }
     function host() {
-      if (!POPOVER) return;
+      if (!POPOVER) {
+        if (!el.isConnected) document.body.appendChild(el);
+        return;
+      }
       var to = modalDialog() || document.body;
       if (el.parentNode === to) return;
       to.appendChild(el);
@@ -99,105 +124,179 @@
       if (!el.hidden) popIn();
     }
     // Any dialog opening or closing, once the task that did it is over: a step between levels
-    // closes one and opens the next in one task, and is seen as where it ends (Margin).
-    var watch = new MutationObserver(host);
-    watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
+    // closes one and opens the next in one task, and is seen as where it ends (Margin). And a
+    // dialog taken out of the page with the toast in it: the toast is not taken with it.
+    var watch = new MutationObserver(function (records) {
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i];
+        if (r.type === "attributes") {
+          var d = r.target;
+          var at = order.indexOf(d);
+          if (at >= 0) order.splice(at, 1);
+          if (d.open && d.matches && d.matches(":modal")) order.push(d);
+        }
+      }
+      if (!el.isConnected || records.some(function (r) { return r.type === "attributes"; })) host();
+    });
+    watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
 
     // --- Timing ---
     function arm() {
       clearTimeout(timer);
-      if (!current) return;
+      // Held while a pointer or the keyboard is on it: a way back must not leave while you reach
+      // for it (Margin), and a new message under the pointer is held too.
+      if (!current || held.pointer || held.focus) return;
       timer = setTimeout(function () {
         hide();
       }, current.duration || (current.action ? actionDuration : duration));
     }
-    // Held while a pointer or the keyboard is on it: a way back must not leave while you reach
-    // for it (Margin).
     on(el, "pointerenter", function () {
-      clearTimeout(timer);
-    });
-    on(el, "focusin", function () {
+      held.pointer = true;
       clearTimeout(timer);
     });
     on(el, "pointerleave", function () {
-      if (!el.contains(document.activeElement)) arm();
+      held.pointer = false;
+      arm();
+    });
+    on(el, "focusin", function () {
+      held.focus = true;
+      clearTimeout(timer);
     });
     on(el, "focusout", function (e) {
-      if (!el.contains(e.relatedTarget)) arm();
+      if (el.contains(e.relatedTarget)) return;
+      held.focus = false;
+      arm();
     });
 
-    function show(content, o) {
-      o = o || {};
-      generation++;
-      el.classList.remove("is-leaving");
-      host();
-      el.hidden = false;
-      // Revealed before the words are written: a region that is display:none when its text
-      // changes is not read out (portfolio).
-      popIn();
-      if (current && current.className) el.classList.remove.apply(el.classList, current.className.split(/\s+/).filter(Boolean));
-      current = o;
-      if (o.className) el.classList.add.apply(el.classList, o.className.split(/\s+/).filter(Boolean));
+    // Where focus goes when the action it was on goes: where the project says, or the modal
+    // dialog it lives in (sheet-core makes its dialog focusable), never out to the inert page.
+    function focusAway() {
+      var dialog = modalDialog();
+      var to = opts.returnFocus ? opts.returnFocus() : null;
+      // The project's place only if it can take focus now: outside an open modal dialog it is inert.
+      if (!to || (dialog && !dialog.contains(to))) to = dialog;
+      if (to && to.focus) to.focus({ preventScroll: true });
+    }
+
+    function write(content, o) {
+      var had = !!(action && el.contains(document.activeElement));
       body.textContent = "";
       if (content && content.nodeType) body.appendChild(content);
       else body.textContent = content == null ? "" : String(content);
-      el.textContent = "";
-      el.appendChild(body);
+      if (body.parentNode !== el) el.insertBefore(body, el.firstChild);
+      if (action) action.remove();
       action = null;
-      if (o.action && o.action.label) {
-        var a = o.action;
-        action = document.createElement(a.href ? "a" : "button");
+      var a = o.action;
+      var href = a && a.href ? safeHref(a.href) : null;
+      if (a && a.label && (href || !a.href)) {
+        action = document.createElement(href ? "a" : "button");
         action.className = "toast-action";
         action.textContent = a.label;
-        if (a.href) {
-          action.href = a.href;
+        if (href) {
+          action.href = href;
           action.target = "_blank";
           action.rel = "noopener noreferrer";
         } else action.type = "button";
         action.addEventListener("click", function () {
-          // The action goes with the toast. Focus, if it was on it, goes where the project says
-          // rather than to the page (Margin: back to the list).
-          var had = el.contains(document.activeElement);
+          // The action goes with the toast, and focus, if it was on it, with it.
+          var on = el.contains(document.activeElement);
           hide(true);
-          if (had && opts.returnFocus) {
-            var to = opts.returnFocus();
-            if (to && to.focus) to.focus({ preventScroll: true });
-          }
+          if (on) focusAway();
           if (a.run) a.run();
         });
         el.appendChild(action);
       }
       el.classList.toggle("has-action", !!action);
-      arm();
+      // Focus was on the old action: it goes to the new one, or away, not to the page (Margin's
+      // undo after undo).
+      if (had) {
+        if (action) action.focus({ preventScroll: true });
+        else focusAway();
+      }
+    }
+
+    function show(content, o) {
+      o = o || {};
+      var gen = ++generation;
+      clearTimeout(timer);
+      clearTimeout(leaving);
+      cancelAnimationFrame(writing);
+      el.classList.remove("is-leaving");
+      var wasShown = !el.hidden && el.isConnected;
+      var from = el.parentNode;
+      host();
+      if (current && current.className) {
+        el.classList.remove.apply(el.classList, classes(current.className).filter(function (c) {
+          return permanent.indexOf(c) < 0;
+        }));
+      }
+      current = o;
+      el.classList.add.apply(el.classList, classes(o.className));
+      el.hidden = false;
+      popIn();
+      // The words go into a region a screen reader already has. A region that is display:none, or
+      // new to the page, when its words arrive is not read out: it appears with them (roadmap's
+      // toast was silent for that reason). So a toast that was not showing where it stands now is
+      // shown empty first, and written once it has been rendered – two frames on.
+      if (wasShown && from === el.parentNode) {
+        write(content, o);
+        arm();
+        return;
+      }
+      body.textContent = "";
+      if (action) action.remove();
+      action = null;
+      writing = requestAnimationFrame(function () {
+        writing = requestAnimationFrame(function () {
+          if (gen !== generation) return;
+          write(content, o);
+          arm();
+        });
+      });
     }
 
     function finish() {
+      clearTimeout(timer);
       clearTimeout(leaving);
+      cancelAnimationFrame(writing);
       el.classList.remove("is-leaving");
       el.hidden = true;
       popOut();
-      if (current && current.className) el.classList.remove.apply(el.classList, current.className.split(/\s+/).filter(Boolean));
+      if (current && current.className) {
+        el.classList.remove.apply(el.classList, classes(current.className).filter(function (c) {
+          return permanent.indexOf(c) < 0;
+        }));
+      }
       current = null;
+      held.pointer = held.focus = false;
     }
 
     function hide(now) {
       clearTimeout(timer);
       if (el.hidden) return;
       if (now || reducedMotion()) return finish();
-      // Out the way the project's stylesheet says (.is-leaving). A toast with no leave transition
-      // goes at once; one whose end never comes goes after the fallback. A show in between wins.
+      // Out the way the project's stylesheet says (.is-leaving). A toast with no leave animation
+      // goes at once; one whose end never comes goes when it should have ended. A show in between
+      // wins. Only the toast's own animations count, not one on something inside it.
       var gen = generation;
       el.classList.add("is-leaving");
-      var running = el.getAnimations ? el.getAnimations({ subtree: false }).length : 0;
-      if (!running) return finish();
-      var done = function () {
+      var anims = el.getAnimations ? el.getAnimations() : [];
+      if (!anims.length) return finish();
+      var end = 0;
+      anims.forEach(function (a) {
+        var t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming().endTime : 0;
+        if (isFinite(t)) end = Math.max(end, t);
+      });
+      var done = function (e) {
+        if (e && e.target !== el) return;
         el.removeEventListener("transitionend", done);
         el.removeEventListener("animationend", done);
         if (gen === generation && el.classList.contains("is-leaving")) finish();
       };
       el.addEventListener("transitionend", done);
       el.addEventListener("animationend", done);
-      leaving = setTimeout(done, LEAVE_FALLBACK);
+      clearTimeout(leaving);
+      leaving = setTimeout(done, end + 100);
     }
 
     // --- Swiped away (portfolio): in its direction, more than sideways. ---
@@ -250,12 +349,21 @@
         return !el.hidden;
       },
       destroy: function () {
-        clearTimeout(timer);
-        clearTimeout(leaving);
+        finish();
         watch.disconnect();
         ac.abort();
-        popOut();
-        if (!opts.el) el.remove();
+        if (own) return el.remove();
+        // A slot of the project's own goes back as it was found, where it was found.
+        body.remove();
+        if (action) action.remove();
+        el.classList.remove.apply(el.classList, permanent);
+        el.classList.remove("has-action");
+        [["role", found.role], ["aria-live", found.live], ["popover", found.popover]].forEach(function (p) {
+          if (p[1] == null) el.removeAttribute(p[0]);
+          else el.setAttribute(p[0], p[1]);
+        });
+        el.hidden = found.hidden;
+        if (found.parent && found.parent.isConnected) found.parent.insertBefore(el, found.next && found.next.parentNode === found.parent ? found.next : null);
       },
     };
   }

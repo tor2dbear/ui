@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>toast-core fixture</title>
+<style>.demo { margin: 7px; }</style>
 <link rel="stylesheet" href="/sheet/sheet-core.css">
 <link rel="stylesheet" href="/toast/toast-core.css">
 <style>
@@ -14,10 +15,15 @@
     padding: 10px 14px; border-radius: 10px; background: #222; color: #fff; }
   .toast-core[hidden] { display: none; }
   body.motion .toast-core { transition: opacity .2s ease-out; }
+  body.slow .toast-core { transition: opacity 1s linear; }
+  body.slow .toast-core.is-leaving { opacity: 0; }
+  body.slow .toast-core .toast-body { transition: color .05s; }
+  body.slow .toast-core.is-leaving .toast-body { color: red; }
   body.motion .toast-core.is-leaving { opacity: 0; }
 </style>
 </head>
 <body>
+<dialog id="early"><p>Early</p><button type="button" id="early-btn">Early</button></dialog>
 <header>
   <button id="open-menu" type="button">Menu</button>
   <button id="say" type="button">Say</button>
@@ -36,6 +42,7 @@
   <div class="row">Item</div>
 </dialog>
 
+<dialog id="late"><p>Late</p><button type="button" id="late-btn">Late</button></dialog>
 <div id="pop" popover="manual" style="position:fixed;inset:auto 0 0 0;width:100vw;max-width:none;height:200px;margin:0;padding:0;border:0;background:#eee">A menu of its own</div>
 
 <script src="/sheet/sheet-core.js"></script>
@@ -50,6 +57,7 @@
   }
   const q = new URLSearchParams(location.search);
   if (q.has("motion")) document.body.classList.add("motion");
+  if (q.has("slow")) document.body.classList.add("slow");
   window.sheets = {
     menu: SheetCore.create(document.getElementById("menu"), { opener: document.getElementById("open-menu"), closeButton: true }),
     deeper: SheetCore.create(document.getElementById("deeper"), { closeButton: true }),
