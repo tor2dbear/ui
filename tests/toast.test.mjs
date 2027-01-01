@@ -53,19 +53,21 @@ test("the slot is there from load: a polite live region, empty and hidden, in th
   await page.close();
 });
 
-test("revealed before the words are written: the region is shown when its text changes, so it is read out", async () => {
+test("revealed before the words are written: the region is shown when its text arrives, so it is read out", async () => {
   const page = await open();
+  // Read at the moment the words go in, not after show() has finished: by then it is shown anyway.
   const seen = await page.evaluate(() => {
     const out = [];
-    new MutationObserver(() => out.push(!toast.el.hidden && toast.el.matches(":popover-open"))).observe(toast.el, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
+    const el = toast.el;
+    const add = el.appendChild.bind(el);
+    el.appendChild = (n) => {
+      out.push(!el.hidden && el.matches(":popover-open"));
+      return add(n);
+    };
     toast.show("One");
-    return new Promise((r) => setTimeout(() => r(out), 0));
+    return out;
   });
-  assert.ok(seen.length && seen.every(Boolean), `visible at every change: ${seen}`);
+  assert.ok(seen.length && seen.every(Boolean), `visible as each part went in: ${seen}`);
   await page.close();
 });
 

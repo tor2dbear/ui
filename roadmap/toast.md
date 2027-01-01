@@ -1,7 +1,7 @@
 ---
 title: "Toast: one announcer, above any sheet"
-status: next
-updated: 2026-12-15
+status: done
+updated: 2027-01-01
 tags: [toast, a11y]
 ---
 
@@ -20,3 +20,16 @@ top-layer promotion; supersede/timer logic; one optional action (margin's link o
 a longer timeout); width (`max-content`, roadmap's "half the viewport" fix), balance and
 safe-area through custom properties. Stays per project: wording, icons, error styling.
 Most mature today: portfolio `assets/js/toast.js`.
+
+## Delivered
+
+`toast/`: toast-core, from all three. The slot from load as a polite live region, revealed
+before its words; the top layer, shown again on every message; hosted in whatever modal dialog
+is open (Margin's observer, not portfolio's `sheet:close`, so it follows any dialog and a level
+step); without the Popover API on `<body>`; supersede and a guarded leave; held under a pointer
+or focus; one action (button or link) that takes the toast with it and hands focus back; a
+swipe in a chosen direction. 19 tests, each rule sabotage-checked.
+
+Since then, in the projects: both live bugs above were fixed in place before this (roadmap #70,
+margin #166). Moving the three onto the core is a pull request each. Left out on purpose: safe-area
+and placement stay in each project's stylesheet, since the three stand in three different places.

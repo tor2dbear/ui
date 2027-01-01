@@ -169,7 +169,6 @@
       }
       el.classList.toggle("has-action", !!action);
       arm();
-      if (opts.onShow) opts.onShow(content, o);
     }
 
     function finish() {
