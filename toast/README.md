@@ -32,7 +32,10 @@ The slot is `.toast-core` with `.toast-body` (the content) and, with an action, 
 inside `:where()`, so the project's win in any load order – all but one: a hidden toast is
 `display: none !important`, since a `display` on the project's class would otherwise keep it on
 screen. Give `.is-leaving` a transition or an
-animation for it to go out rather than vanish; with none, it goes at once.
+animation for it to go out rather than vanish; with none, it goes at once. A toast on screen that
+is moved (into a sheet that opens, back to `<body>` when it closes) is put back in the page, which
+plays its entrance again; it carries `.is-moved` until it is hidden, so give `.is-moved` no entrance
+(`animation: none`, or `transition: none` where `@starting-style` does it).
 
 A toast that was not already showing where it stands is shown empty and written two frames
 later, so `show()` does not put the words in the page at once (see below); what needs them – focus
@@ -75,6 +78,9 @@ Every one has a test in `tests/toast.test.mjs`.
 - **The action goes with the toast.** Focus, if it was on it, goes where the project says
   (Margin: back to the list), or to the open dialog – never out to an inert page. On a new
   message it moves to the new action (Margin's undo after undo).
+- **Moved while on screen, it says so** (`.is-moved`): a node put back in the page starts its CSS
+  animations and `@starting-style` over, so the toast flickered as the sheet it lived in closed
+  (portfolio on an iPhone; Margin the same).
 - **A leave ends on the toast's own animations**, not one on something inside it, and at the
   latest when they should have ended.
 - **Swiped away in its direction, more than sideways**, but not from the action, where a swipe is

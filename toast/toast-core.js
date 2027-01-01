@@ -136,8 +136,13 @@
       if (el.parentNode === to) return;
       to.appendChild(el);
       rendered = false;
+      if (el.hidden) return;
+      // Put back in the page, it would play its entrance again – a toast already on screen
+      // flickering as the sheet it lived in closes (portfolio, on an iPhone). .is-moved says it has
+      // been seen: the project leaves its entrance out for it, until it is hidden.
+      el.classList.add("is-moved");
       // Moving a showing popover hides it: show it again where it now lives.
-      if (!el.hidden) popIn();
+      popIn();
     }
     // Any dialog opening or closing, once the task that did it is over: a step between levels
     // closes one and opens the next in one task, and is seen as where it ends (Margin). And a
@@ -297,7 +302,7 @@
       clearTimeout(timer);
       clearTimeout(leaving);
       cancelAnimationFrame(writing);
-      el.classList.remove("is-leaving");
+      el.classList.remove("is-leaving", "is-moved");
       el.hidden = true;
       rendered = false;
       popOut();
