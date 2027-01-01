@@ -461,3 +461,18 @@ test("with motion: a leave of two transitions ends with the longer one, not the 
   await page.waitForFunction(() => toast.el.hidden, null, { timeout: 3000 });
   await page.close();
 });
+
+for (const [name, init] of [
+  ["in the top layer", undefined],
+  ["without the Popover API", () => delete HTMLElement.prototype.showPopover],
+]) {
+  test(`hidden means hidden, ${name}, whatever display the project gives its toast`, async () => {
+    const page = await open(PHONE, { init });
+    await page.evaluate(() => toast.show("One", { duration: 100 }));
+    await said(page, "One");
+    await page.waitForFunction(() => toast.el.hidden, null, { timeout: 2000 });
+    const r = await page.evaluate(() => ({ display: getComputedStyle(toast.el).display, box: toast.el.getBoundingClientRect().height }));
+    assert.deepEqual(r, { display: "none", box: 0 });
+    await page.close();
+  });
+}

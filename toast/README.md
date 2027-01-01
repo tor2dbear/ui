@@ -27,7 +27,9 @@ toast.hide(); toast.isShowing; toast.el; toast.destroy();
 
 The slot is `.toast-core` with `.toast-body` (the content) and, with an action, `.toast-action`
 (`.has-action` on the slot). Position it in the project's stylesheet; the core's rules are all
-inside `:where()`, so the project's win in any load order. Give `.is-leaving` a transition or an
+inside `:where()`, so the project's win in any load order – all but one: a hidden toast is
+`display: none !important`, since a `display` on the project's class would otherwise keep it on
+screen. Give `.is-leaving` a transition or an
 animation for it to go out rather than vanish; with none, it goes at once.
 
 A toast that was not already showing where it stands is shown empty and written two frames
