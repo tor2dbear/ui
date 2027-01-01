@@ -66,5 +66,6 @@ the gate (`npm run check`) and before every deploy (`predeploy`, `preversions:up
   Scaffolded by hand, since `new-project` makes a deployed Vite app.
 - **Workers Builds runs `npm run deploy` / `npm run versions:upload`** (`.shared/rules/cloudflare.md`
   says `npx wrangler …`): the npm scripts are how `predeploy` / `preversions:upload` reach the
-  served-files check before every deploy, as in etapp-site.
+  served-files check before every deploy, as in etapp-site. The build command is `npm run build`,
+  the same check, so a deploy command set to `npx wrangler deploy` by mistake is still guarded.
 - **Puck frontmatter** (`.shared/rules/roadmap.md`): not validated in the gate yet.

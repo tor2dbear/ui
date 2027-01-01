@@ -3,9 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { useBrowser, origin, PHONE, DESKTOP } from "./browser.mjs";
-import { SERVED, check, lines } from "../scripts/check-served.mjs";
+import { SERVED, check, lines, walk } from "../scripts/check-served.mjs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -25,6 +27,25 @@ test("the Worker serves the pages and the cores' files, nothing else", () => {
   }
 });
 
+test("a file git ignores, or a symlink, is found all the same: wrangler reads the folder, not git", () => {
+  const root = mkdtempSync(join(tmpdir(), "served-"));
+  try {
+    mkdirSync(join(root, "demo"));
+    writeFileSync(join(root, "index.html"), "");
+    writeFileSync(join(root, ".gitignore"), ".dev.vars\n");
+    writeFileSync(join(root, ".dev.vars"), "SECRET=1");
+    symlinkSync("../AGENTS.md", join(root, "demo", "x.html"));
+    const patterns = [".gitignore"];
+    const problems = check(walk(root, patterns), patterns);
+    assert.deepEqual(problems.sort(), [
+      ".dev.vars would be served – serve it on purpose (SERVED) or add it to .assetsignore",
+      "demo/x.html is a symlink – wrangler would publish what it points at",
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("and wrangler agrees: a dry run would upload exactly the files the check serves", () => {
   // The check reads .assetsignore its own way; this asks the deploy tool itself, from its debug log
   // (every file read, then those it ignores), so the two cannot come apart unnoticed.
@@ -34,8 +55,8 @@ test("and wrangler agrees: a dry run would upload exactly the files the check se
   const ignored = new Set([...log.matchAll(/Ignoring asset: (\S+)/g)].map((m) => m[1]));
   const kept = log.split("\n").filter((l) => l.startsWith("/")).map((l) => l.slice(1))
     .filter((f) => !ignored.has(f) && existsSync(f) && statSync(f).isFile()).sort();
-  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" }).split("\n").filter(Boolean);
-  assert.deepEqual(kept, files.filter((f) => SERVED.some((re) => re.test(f))).sort());
+  const patterns = lines(readFileSync(new URL("../.assetsignore", import.meta.url), "utf8"));
+  assert.deepEqual(kept, walk(process.cwd(), patterns).map((e) => e.path).sort());
   assert.ok(kept.includes("index.html") && kept.includes("toast/toast-core.js"));
 });
 
@@ -46,6 +67,14 @@ async function page(device, path, motion = false) {
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   p.on("response", (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
+  // The test server serves the whole repository; production only what is served. A page that asks
+  // for anything else works here and breaks there.
+  p.on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.origin !== origin) return;
+    const path = u.pathname.replace(/^\//, "");
+    if (!SERVED.some((re) => re.test(path))) errors.push(`asks for ${u.pathname}, which is not served`);
+  });
   await p.goto(origin + path);
   return { p, errors, close: () => b.close() };
 }

@@ -5,6 +5,7 @@
   "description": "Shared UI cores for tor2dbear projects, vendored into each one.",
   "type": "module",
   "scripts": {
+    "build": "node scripts/check-served.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
     "check": "node .shared/ci/fleet-check.mjs --no-tags && node scripts/vendor.mjs --self-check && node scripts/check-served.mjs",
     "predeploy": "node scripts/check-served.mjs",

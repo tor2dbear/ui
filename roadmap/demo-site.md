@@ -20,5 +20,5 @@ pages on the cores as they are, in the demo's own look.
 - Served from the repository root by a static-assets Worker (`wrangler.jsonc`, `ui.tor2dbear.com`),
   with `scripts/check-served.mjs` holding what may be published.
 - `tests/demo.test.mjs`: what is served, and each page driven on phone and desktop.
-- Left to Torbjörn: connecting the repository to Workers Builds in Cloudflare (deploy command
-  `npm run deploy`, branch builds `npm run versions:upload`).
+- Left to Torbjörn: connecting the repository to Workers Builds in Cloudflare (build command
+  `npm run build`, deploy command `npm run deploy`, branch builds `npm run versions:upload`).
