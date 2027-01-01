@@ -1,0 +1,21 @@
+# Kept out of what the Worker serves (assets.directory is the repository root). Only the demo ships:
+# index.html, demo/, and the cores' own files in sheet/ and toast/. scripts/check-served.mjs asserts
+# this list instead of trusting it – an exclusion list fails by publishing what nobody thought of.
+.git
+.github
+.gitignore
+.assetsignore
+.wrangler
+.shared
+.DS_Store
+AGENTS.md
+CLAUDE.md
+README.md
+CHANGELOG.md
+wrangler.jsonc
+package.json
+package-lock.json
+node_modules
+roadmap
+scripts
+tests

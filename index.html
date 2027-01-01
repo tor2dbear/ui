@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>tor2dbear/ui</title>
+<meta name="description" content="Shared UI cores for the tor2dbear projects: the behaviour, not the look.">
+<link rel="stylesheet" href="/demo/demo.css">
+</head>
+<body>
+<main>
+  <h1>tor2dbear/ui</h1>
+  <p class="lead">The parts of a component that are the same everywhere and hard to get right – the shell, the
+    physics, the placement – shared by the tor2dbear projects. Each project keeps its own words and its own look;
+    what you see here is the demo's.</p>
+  <p class="note">Try these on a phone too: most of what the cores decide was decided on an iPhone.</p>
+
+  <div class="cards">
+    <a class="card" href="/demo/sheet.html">
+      <strong>sheet-core</strong>
+      <span>A modal dialog that is a popover on a wide screen and a bottom sheet on a phone – the drag, the
+        detents, levels with a way back.</span>
+    </a>
+    <a class="card" href="/demo/toast.html">
+      <strong>toast-core</strong>
+      <span>One line that says what was done, now and then with a way back – heard by a screen reader, and
+        never under a sheet.</span>
+    </a>
+  </div>
+
+  <h2>How it is used</h2>
+  <p>A project copies a released core into itself with <code>scripts/vendor.mjs</code>, and its gate fails if the
+    copy is edited. A change is made here, released, and taken up by each project in a pull request of its own.
+    <a href="https://github.com/tor2dbear/ui">The repository</a> has the README for each core.</p>
+</main>
+</body>
+</html>

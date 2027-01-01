@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>toast-core – tor2dbear/ui</title>
+<link rel="stylesheet" href="/sheet/sheet-core.css">
+<link rel="stylesheet" href="/toast/toast-core.css">
+<link rel="stylesheet" href="/demo/demo.css">
+</head>
+<body>
+<main>
+  <a class="crumb" href="/">← tor2dbear/ui</a>
+  <h1>toast-core</h1>
+  <p class="lead">One line that says what was done. The core decides where it lives and when it goes; the words,
+    the look and where it stands are the project's.</p>
+
+  <div class="options" role="group" aria-label="The demo's toast">
+    <label><input type="radio" name="edge" value="bottom" checked> At the foot (swiped down)</label>
+    <label><input type="radio" name="edge" value="top"> At the top (swiped up)</label>
+  </div>
+
+  <h2>Words</h2>
+  <p>It stays a little while, longer under a pointer or with focus on it.</p>
+  <div class="try">
+    <button class="b primary" type="button" id="say">Say something</button>
+    <button class="b" type="button" id="say-long">A long message</button>
+  </div>
+
+  <h2>With a way back</h2>
+  <p>One action: a button that runs something, or a link. The action takes the toast with it and hands the focus
+    back. A new message replaces the one before – press Undo twice quickly.</p>
+  <div class="try">
+    <button class="b" type="button" id="undo">Mark as read</button>
+    <button class="b" type="button" id="link">Saved, with a link</button>
+  </div>
+  <p class="note" id="undone" aria-live="polite"></p>
+
+  <h2>Over a sheet</h2>
+  <p>A modal sheet makes the page behind it inert, so a toast left there could be seen but not pressed or heard.
+    It lives in the open sheet instead, and back on the page when it closes – without flickering on the way.</p>
+  <div class="try">
+    <button class="b" type="button" id="open-sheet">Open a sheet</button>
+    <button class="b" type="button" id="say-then-open">Toast, then open a sheet</button>
+  </div>
+</main>
+
+<dialog id="sheet">
+  <h2 class="sheet-title">A sheet</h2>
+  <div class="sheet-body">
+    <div class="row"><button class="b" type="button" id="say-inside">Copy a link</button></div>
+    <div class="row"><button class="b" type="button" id="close-after">Choose, and close the sheet</button></div>
+    <div class="row">The toast comes up over the sheet and can be pressed; swipe the sheet away and it stays.</div>
+  </div>
+</dialog>
+
+<script src="/sheet/sheet-core.js"></script>
+<script src="/toast/toast-core.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let toast = null;
+  // A project makes one; the demo remakes it when the edge changes, since the swipe's direction is set at creation.
+  function make(edge) {
+    if (toast) toast.destroy();
+    toast = ToastCore.create({ className: "toast" + (edge === "top" ? " top" : ""), swipe: edge === "top" ? "up" : "down" });
+    window.toast = toast;
+  }
+  make("bottom");
+  document.querySelectorAll("input[name=edge]").forEach((r) =>
+    r.addEventListener("change", () => make(document.querySelector("input[name=edge]:checked").value))
+  );
+
+  const sheet = SheetCore.create($("sheet"), { opener: $("open-sheet"), phone: "(max-width: 640px)", closeButton: true });
+
+  let count = 0;
+  $("say").addEventListener("click", () => toast.show("Copied"));
+  $("say-long").addEventListener("click", () =>
+    toast.show("Nothing is kept under this key. Check that it is right, or try again in a minute.")
+  );
+  $("undo").addEventListener("click", () => {
+    count++;
+    const n = count;
+    toast.show(n > 1 ? `Marked ${n} as read` : "Marked as read", {
+      action: { label: "Undo", run: () => { $("undone").textContent = `Undone (${n}).`; count = 0; } },
+    });
+  });
+  $("link").addEventListener("click", () =>
+    toast.show("Saved", { action: { label: "Open", href: "https://github.com/tor2dbear/ui" } })
+  );
+  $("say-inside").addEventListener("click", () => toast.show("Link copied"));
+  $("close-after").addEventListener("click", () => {
+    toast.show("Dark mode on");
+    sheet.close();
+  });
+  $("say-then-open").addEventListener("click", () => {
+    toast.show("Opening the sheet over me", { duration: 6000 });
+    setTimeout(() => sheet.open(), 700);
+  });
+</script>
+</body>
+</html>

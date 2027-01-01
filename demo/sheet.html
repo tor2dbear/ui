@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>sheet-core – tor2dbear/ui</title>
+<link rel="stylesheet" href="/sheet/sheet-core.css">
+<link rel="stylesheet" href="/demo/demo.css">
+<style>
+  #long { --sheet-rest: 55dvh; --sheet-full: calc(100dvh - 24px); }
+</style>
+</head>
+<body>
+<main>
+  <a class="crumb" href="/">← tor2dbear/ui</a>
+  <h1>sheet-core</h1>
+  <p class="lead">One modal <code>&lt;dialog&gt;</code>, two presentations: a popover under its button on a wide
+    screen, a bottom sheet on a phone. Below 640px here; a project picks its own breakpoint.</p>
+
+  <h2>A short sheet</h2>
+  <p>Drag it down, or tap outside, or press Escape. The focus goes back to the button.</p>
+  <div class="try"><button class="b primary" id="open-short" type="button">Open a short sheet</button></div>
+
+  <h2>A long one, with detents</h2>
+  <p>On a phone it rests at half height; pull it up to full, and down to close. Scrolled to the top, one pull
+    without lifting scrolls the content up and then takes the sheet with it.</p>
+  <div class="try"><button class="b" id="open-long" type="button">Open a long sheet</button></div>
+
+  <h2>Levels with a way back</h2>
+  <p>A step inside the sheet to another level: it keeps the sheet's height and place, and has a ‹ back – or a
+    swipe to the right on a phone.</p>
+  <div class="try"><button class="b" id="open-menu" type="button">Open a menu</button></div>
+
+  <p class="note">Motion follows your system's “reduce motion” setting.</p>
+</main>
+
+<dialog id="short">
+  <h2 class="sheet-title">A short sheet</h2>
+  <div class="sheet-body">
+    <div class="row"><label><input type="checkbox"> Something to choose</label></div>
+    <div class="row"><label>A slider keeps its own gesture <input type="range" style="width:100%"></label></div>
+    <div class="row"><button class="b" type="button" data-close>Done</button></div>
+  </div>
+</dialog>
+
+<dialog id="long">
+  <h2 class="sheet-title">A long sheet</h2>
+  <div class="sheet-body" id="long-body"></div>
+</dialog>
+
+<dialog id="menu">
+  <h2 class="sheet-title">Menu</h2>
+  <div class="sheet-body">
+    <div class="row"><button class="b" type="button" id="go-deeper">Settings ›</button></div>
+    <div class="row"><button class="b" type="button" id="go-about">About ›</button></div>
+    <div class="row">Something else</div>
+  </div>
+</dialog>
+
+<dialog id="deeper">
+  <h2 class="sheet-title">Settings</h2>
+  <div class="sheet-body">
+    <div class="row"><label><input type="checkbox" checked> Fetch in the background</label></div>
+    <div class="row"><label><input type="checkbox"> Use major news sources</label></div>
+    <div class="row">A level down keeps the sheet's height: it is not lower for being shorter.</div>
+  </div>
+</dialog>
+
+<dialog id="about">
+  <h2 class="sheet-title">About</h2>
+  <div class="sheet-body" id="about-body"></div>
+</dialog>
+
+<script src="/sheet/sheet-core.js"></script>
+<script>
+  const phone = "(max-width: 640px)";
+  const fill = (id, n, word) => {
+    const body = document.getElementById(id);
+    for (let i = 1; i <= n; i++) {
+      const r = document.createElement("div");
+      r.className = "row";
+      r.textContent = word + " " + i;
+      body.appendChild(r);
+    }
+  };
+  fill("long-body", 40, "Row");
+  fill("about-body", 20, "A line about it,");
+  const sheets = {
+    short: SheetCore.create(document.getElementById("short"), { opener: document.getElementById("open-short"), phone, closeButton: true }),
+    long: SheetCore.create(document.getElementById("long"), { opener: document.getElementById("open-long"), phone, detents: true, closeButton: true }),
+    menu: SheetCore.create(document.getElementById("menu"), { opener: document.getElementById("open-menu"), phone, closeButton: true }),
+    deeper: SheetCore.create(document.getElementById("deeper"), { phone, closeButton: true }),
+    about: SheetCore.create(document.getElementById("about"), { phone, closeButton: true }),
+  };
+  document.getElementById("go-deeper").addEventListener("click", () => sheets.deeper.openFrom(sheets.menu));
+  document.getElementById("go-about").addEventListener("click", () => sheets.about.openFrom(sheets.menu));
+  document.querySelector("#short [data-close]").addEventListener("click", () => sheets.short.close());
+  window.sheets = sheets;
+</script>
+</body>
+</html>
