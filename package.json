@@ -14,7 +14,7 @@
     "versions:upload": "wrangler versions upload"
   },
   "devDependencies": {
-    "playwright": "1.63.0",
+    "playwright": "1.66.1",
     "wrangler": "^4.177.0"
   }
 }
