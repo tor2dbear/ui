@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] — 2027-01-01
+
+A toast moved while on screen says so, so it does not flicker as a sheet opens or closes.
+
 ### Added
 
 - Toast: `.is-moved` on a toast moved while it is on screen (into a sheet that opens, out of one that closes), so a project can leave out its entrance there instead of playing it again as a flicker.
@@ -64,7 +68,8 @@ The first shared core: one surface that is a popover on a wide screen and a bott
 - `scripts/vendor.mjs`: copies a component into a project with a manifest, and checks that a
   vendored copy is unchanged.
 
-[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/tor2dbear/ui/releases/tag/v0.5.0
 [0.4.1]: https://github.com/tor2dbear/ui/releases/tag/v0.4.1
 [0.4.0]: https://github.com/tor2dbear/ui/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tor2dbear/ui/releases/tag/v0.3.0
