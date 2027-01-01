@@ -63,9 +63,11 @@ Every one has a test in `tests/toast.test.mjs`.
   Moving a showing popover hides it, so it is shown again where it now lives.
 - **Without the Popover API** (Safari 15.4–16, with dialogs but no popovers) it still moves into the
   open modal dialog: on `<body>` it would be behind it, inert and unheard. Inside it is in the
-  dialog's own layer, placed against the dialog if that has a transform – seen and pressed, if not
-  exactly where the project put it (portfolio's toast did this; Margin's kept to `<body>` and was
-  invisible under an open sheet there).
+  dialog's own layer: seen, pressed and read out while the dialog is at rest. While the dialog moves
+  – opening, closing, dragged – its transform makes it the toast's containing block, so the toast
+  moves and is clipped with it, and can be off screen for that moment (as it was, behind the sheet,
+  before). Where `:modal` is missing too (Safari 15.4–15.5) an open dialog is taken as modal.
+  Portfolio's toast hosted this way; Margin's kept to `<body>` and was unseen under an open sheet.
 - **A new message replaces the old and its timer**, and a leave in progress cannot take the new
   one (portfolio's stale-hide bug).
 - **Held while a pointer or focus is on it**, a new message too: a way back must not leave while

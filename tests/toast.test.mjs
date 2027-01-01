@@ -568,3 +568,29 @@ test("destroyed while it waits for its words, its promise says false", async () 
   assert.equal(v, false);
   await page.close();
 });
+
+test("where :modal is not understood either (Safari 15.4), a show with a dialog open does not throw, and lives in the dialog", async () => {
+  const page = await open(PHONE, {
+    init: () => {
+      delete HTMLElement.prototype.showPopover;
+      const matches = Element.prototype.matches;
+      Element.prototype.matches = function (s) {
+        if (/:modal/.test(s)) throw new DOMException("':modal' is not a valid selector", "SyntaxError");
+        return matches.call(this, s);
+      };
+    },
+  });
+  await page.click("#open-menu");
+  const r = await page.evaluate(async () => {
+    try {
+      toast.show("Said", { duration: 10000 });
+    } catch (e) {
+      return { threw: e.message };
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return { parent: toast.el.parentElement.id };
+  });
+  assert.deepEqual(r, { parent: "menu" });
+  await said(page, "Said");
+  await page.close();
+});

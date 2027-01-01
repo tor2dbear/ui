@@ -62,7 +62,8 @@
     el.setAttribute("aria-live", "polite");
     el.hidden = true;
     // The top layer, where the browser has one: a modal sheet is in it, and a toast with a z-index
-    // is still under it. Without the Popover API (Safari before 17) it stays on <body>.
+    // is still under it. Without the Popover API (Safari before 17) it has none, and lives inside the
+    // open modal dialog instead (host).
     if (POPOVER) el.setAttribute("popover", "manual");
     if (!el.isConnected) document.body.appendChild(el);
 
@@ -107,12 +108,21 @@
     // choice made in the sheet is shown in that very moment. Which modal dialog is on top is the
     // one opened last, not the last in the document, so the order they opened in is kept.
     var order = []; // open modal dialogs, oldest first
+    // :modal came after dialogs (Safari 15.6, not 15.4): where asking for it throws, an open dialog
+    // is taken as modal – a sheet is.
+    function isModal(d) {
+      try {
+        return d.matches(":modal");
+      } catch (e) {
+        return d.open;
+      }
+    }
     function modalDialog() {
       order = order.filter(function (d) {
-        return d.isConnected && d.open && d.matches(":modal");
+        return d.isConnected && d.open && isModal(d);
       });
       document.querySelectorAll("dialog[open]").forEach(function (d) {
-        if (order.indexOf(d) < 0 && d.matches(":modal")) order.push(d);
+        if (order.indexOf(d) < 0 && isModal(d)) order.push(d);
       });
       return order[order.length - 1] || null;
     }
@@ -137,7 +147,7 @@
           var d = r.target;
           var at = order.indexOf(d);
           if (at >= 0) order.splice(at, 1);
-          if (d.open && d.matches && d.matches(":modal")) order.push(d);
+          if (d.open && d.matches && isModal(d)) order.push(d);
         }
       }
       if (!el.isConnected || records.some(function (r) { return r.type === "attributes"; })) host();
