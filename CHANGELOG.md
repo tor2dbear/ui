@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] — 2027-01-01
+
+A second core: toast-core, one line at the edge that says what was done, heard by a screen reader and never under a sheet.
+
 ### Added
 
 - `toast/`: toast-core, one line at the edge that says what was done. A polite live region from load, so it is heard; in the top layer and inside whatever modal dialog is open, so it is never under a sheet or inert; a new message replaces the old and its timer; held while a pointer or focus is on it; one optional action (a button or a link) with a longer time; swiped away in the direction the project chooses.
@@ -40,7 +44,8 @@ The first shared core: one surface that is a popover on a wide screen and a bott
 - `scripts/vendor.mjs`: copies a component into a project with a manifest, and checks that a
   vendored copy is unchanged.
 
-[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/tor2dbear/ui/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/tor2dbear/ui/releases/tag/v0.3.0
 [0.2.1]: https://github.com/tor2dbear/ui/releases/tag/v0.2.1
 [0.2.0]: https://github.com/tor2dbear/ui/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tor2dbear/ui/releases/tag/v0.1.0
