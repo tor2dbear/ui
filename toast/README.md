@@ -22,6 +22,8 @@ toast.show("Copied");                                   // text
 toast.show(node, { className: "err", duration: 6000 }); // a node (an icon and two lines), one-off class
 toast.show("Removed", { action: { label: "Undo", run: fn } });
 toast.show("Saved", { action: { label: "Open", href: url } });   // a link, in a new tab
+toast.show("Added", { action: { label: "Show", run: fn } })      // → a promise: true once written,
+  .then(function (written) { if (written) toast.el.querySelector(".toast-action").focus(); }); // false if superseded
 toast.hide(); toast.isShowing; toast.el; toast.destroy();
 ```
 
@@ -33,7 +35,9 @@ screen. Give `.is-leaving` a transition or an
 animation for it to go out rather than vanish; with none, it goes at once.
 
 A toast that was not already showing where it stands is shown empty and written two frames
-later, so `show()` does not put the words in the page at once (see below). A message while one
+later, so `show()` does not put the words in the page at once (see below); what needs them – focus
+on the action after a keyboard flow – waits for the promise it returns. In a tab in the
+background no frame comes, so the words and the promise wait until it is in front again. A message while one
 is showing is written at once. An action's `href` must be `http(s)` or relative; anything else
 gives no action.
 

@@ -510,3 +510,48 @@ test("moved into a dialog that just opened, the next message waits for the regio
   await said(page, "Two");
   await page.close();
 });
+
+test("show() returns a promise: true once the words and the action are in, false if superseded or hidden first", async () => {
+  const page = await open(DESKTOP);
+  const r = await page.evaluate(async () => {
+    // A promise that never settles is a failure too, not a test that hangs.
+    const within = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r("never"), 2000))]);
+    const first = within(toast.show("One", { duration: 10000 }));
+    const written = await within(toast.show("Two", { duration: 10000, action: { label: "Undo" } }));
+    const hadAction = !!toast.el.querySelector(".toast-action");
+    const sync = await within(toast.show("Three", { duration: 10000 })); // showing already: written at once
+    toast.hide();
+    const hiddenFirst = within(toast.show("Four"));
+    toast.hide();
+    return { first: await first, written, hadAction, sync, hiddenFirst: await hiddenFirst };
+  });
+  assert.deepEqual(r, { first: false, written: true, hadAction: true, sync: true, hiddenFirst: false });
+  await page.close();
+});
+
+test("with motion: hidden while it waits for its words, its promise says false and no words go into the leaving toast", async () => {
+  const page = await open(PHONE, { motion: true, query: "?motion" });
+  await page.evaluate(() => toast.show("One", { duration: 10000 }).then(() => toast.hide())); // a toast to leave
+  const r = await page.evaluate(async () => {
+    const within = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r("never"), 2000))]);
+    await new Promise((r) => setTimeout(r, 600)); // gone
+    const p = toast.show("Two", { duration: 10000, action: { label: "Undo" } });
+    toast.hide();
+    const v = await within(p);
+    return { v, text: toast.el.querySelector(".toast-body")?.textContent ?? "", action: !!toast.el.querySelector(".toast-action") };
+  });
+  assert.deepEqual(r, { v: false, text: "", action: false });
+  await page.close();
+});
+
+test("destroyed while it waits for its words, its promise says false", async () => {
+  const page = await open();
+  const v = await page.evaluate(async () => {
+    const t = ToastCore.create();
+    const p = t.show("One");
+    t.destroy();
+    return Promise.race([p, new Promise((r) => setTimeout(() => r("never"), 2000))]);
+  });
+  assert.equal(v, false);
+  await page.close();
+});

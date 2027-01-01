@@ -223,8 +223,20 @@
       held.focus = el.contains(document.activeElement);
     }
 
+    // The message waiting for its words, and what settles the promise show() gave for it.
+    var pending = null;
+    function settle(written) {
+      var p = pending;
+      pending = null;
+      if (p) p(written);
+    }
+
+    // → a promise: true once the words (and the action) are in the page, false if another message
+    // or a hide came first. Something to do with the action – focus it after a keyboard flow – waits
+    // for it (Margin).
     function show(content, o) {
       o = o || {};
+      settle(false);
       var gen = ++generation;
       clearTimeout(timer);
       clearTimeout(leaving);
@@ -249,8 +261,11 @@
       if (wasShown && from === el.parentNode) {
         write(content, o);
         arm();
-        return;
+        return Promise.resolve(true);
       }
+      var shown = new Promise(function (resolve) {
+        pending = resolve;
+      });
       body.textContent = "";
       if (action) action.remove();
       action = null;
@@ -260,11 +275,14 @@
           rendered = true;
           write(content, o);
           arm();
+          settle(true);
         });
       });
+      return shown;
     }
 
     function finish() {
+      settle(false);
       clearTimeout(timer);
       clearTimeout(leaving);
       cancelAnimationFrame(writing);
@@ -290,6 +308,9 @@
       // wins. Only the toast's own animations count, not one on something inside it.
       var gen = generation;
       el.classList.add("is-leaving");
+      // A message still waiting for its words is not written into a toast on its way out.
+      cancelAnimationFrame(writing);
+      settle(false);
       var anims = el.getAnimations ? el.getAnimations() : [];
       if (!anims.length) return finish();
       var end = 0;
