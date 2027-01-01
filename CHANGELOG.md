@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Toast: in browsers with dialogs but no Popover API (Safari 15.4–16) a toast shown while a modal sheet is open lives inside it, as it does elsewhere, rather than behind it where it could not be seen, pressed or heard.
+
 ## [0.4.0] — 2027-01-01
 
 The toast says when its words are in, so a project can focus its action after a keyboard flow.

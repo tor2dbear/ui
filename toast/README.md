@@ -61,8 +61,11 @@ Every one has a test in `tests/toast.test.mjs`.
   a step between sheet levels (one closes, the next opens in the same task) is seen as where it
   ends (Margin); and a dialog removed from the page with the toast in it does not take it along.
   Moving a showing popover hides it, so it is shown again where it now lives.
-- **Without the Popover API** (Safari before 17) it stays on `<body>`: inside a dialog it would be
-  clipped by it (Margin).
+- **Without the Popover API** (Safari 15.4–16, with dialogs but no popovers) it still moves into the
+  open modal dialog: on `<body>` it would be behind it, inert and unheard. Inside it is in the
+  dialog's own layer, placed against the dialog if that has a transform – seen and pressed, if not
+  exactly where the project put it (portfolio's toast did this; Margin's kept to `<body>` and was
+  invisible under an open sheet there).
 - **A new message replaces the old and its timer**, and a leave in progress cannot take the new
   one (portfolio's stale-hide bug).
 - **Held while a pointer or focus is on it**, a new message too: a way back must not leave while

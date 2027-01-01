@@ -261,16 +261,29 @@ test("with motion but no leave transition in the stylesheet, it goes at once", a
   await page.close();
 });
 
-test("without the Popover API it stays on <body>, and still shows and hides", async () => {
-  const page = await open(PHONE, { init: () => delete HTMLElement.prototype.showPopover });
-  assert.equal(await page.evaluate(() => toast.el.hasAttribute("popover")), false);
-  await page.click("#open-menu");
-  await page.evaluate(() => toast.show("Said", { duration: 200 }));
-  await said(page, "Said");
-  const s = await state(page);
-  assert.deepEqual([s.hidden, s.parent], [false, "body"], "inside a dialog it would be clipped by it");
-  await page.waitForFunction(() => toast.el.hidden, null, { timeout: 2000 });
-  await page.close();
+test("without the Popover API it lives inside the open modal dialog too – on <body> it would be inert behind it – and still shows and hides", async () => {
+  for (const device of [PHONE, DESKTOP]) {
+    const page = await open(device, { init: () => delete HTMLElement.prototype.showPopover });
+    assert.equal(await page.evaluate(() => toast.el.hasAttribute("popover")), false);
+    await page.evaluate(() => toast.show("Before", { duration: 10000 }));
+    await said(page, "Before");
+    assert.equal((await state(page)).parent, "body");
+    await page.click("#open-menu");
+    await page.waitForFunction(() => toast.el.parentElement.id === "menu");
+    await page.evaluate(() => toast.show("Said", { duration: 300 }));
+    await said(page, "Said");
+    const r = await page.evaluate(() => {
+      const b = toast.el.getBoundingClientRect();
+      const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return { parent: toast.el.parentElement.id, reached: toast.el.contains(hit), inView: b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth };
+    });
+    assert.deepEqual(r, { parent: "menu", reached: true, inView: true }, "seen and pressed inside the dialog");
+    assert.equal((await ax(page)).ignored, false, "and a screen reader has it");
+    await page.waitForFunction(() => toast.el.hidden, null, { timeout: 2000 });
+    await page.evaluate(() => document.getElementById("menu").close());
+    await page.waitForFunction(() => toast.el.parentElement === document.body);
+    await page.close();
+  }
 });
 
 test("destroy takes back every listener and the slot it made", async () => {

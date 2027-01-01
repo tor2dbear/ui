@@ -116,11 +116,10 @@
       });
       return order[order.length - 1] || null;
     }
+    // Without the Popover API (Safari 15.4–16: dialogs, no popovers) too: on <body> under an open
+    // modal dialog it is behind it, inert and unheard. Inside, it is in the dialog's own layer – seen,
+    // pressed, read out – though placed against the dialog if that has a transform (portfolio).
     function host() {
-      if (!POPOVER) {
-        if (!el.isConnected) document.body.appendChild(el);
-        return;
-      }
       var to = modalDialog() || document.body;
       if (el.parentNode === to) return;
       to.appendChild(el);
