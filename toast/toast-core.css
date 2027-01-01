@@ -1,0 +1,26 @@
+/*
+ * toast-core — structure only. Where it stands, its colours and its motion are the project's:
+ * position it with top/bottom/left/right on its own class, and give `.is-leaving` a transition if
+ * it should go out rather than vanish. Every rule here but the hidden state is inside :where(), so
+ * the project's rules win whatever order the stylesheets load in.
+ *
+ *   --toast-max   the widest it gets (default 32rem, never past the window less 32px)
+ */
+
+/* A popover in the top layer: undo the browser's centred box first. */
+:where(.toast-core) {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(var(--toast-max, 32rem), calc(100vw - 32px));
+  text-wrap: balance;
+}
+/* Hidden is behaviour, not a look: no project rule may show a hidden toast. A `display: flex` on the
+   project's class beats both the browser's [hidden] and its rule for a closed popover, and the toast
+   would stay on screen with its last words. The one rule here outside :where(), and !important. */
+.toast-core[hidden] { display: none !important; }
+:where(.toast-core > .toast-action) { flex: none; }

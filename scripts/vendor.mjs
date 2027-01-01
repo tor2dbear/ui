@@ -14,7 +14,10 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const COMPONENTS = { sheet: ["sheet/sheet-core.js", "sheet/sheet-core.css", "sheet/sheet-core.mjs"] };
+const COMPONENTS = {
+  sheet: ["sheet/sheet-core.js", "sheet/sheet-core.css", "sheet/sheet-core.mjs"],
+  toast: ["toast/toast-core.js", "toast/toast-core.css", "toast/toast-core.mjs"],
+};
 const sha256 = (buf) => createHash("sha256").update(buf.toString("utf8").replace(/\r\n/g, "\n")).digest("hex");
 const version = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
 

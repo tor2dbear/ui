@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `toast/`: toast-core, one line at the edge that says what was done. A polite live region from load, so it is heard; in the top layer and inside whatever modal dialog is open, so it is never under a sheet or inert; a new message replaces the old and its timer; held while a pointer or focus is on it; one optional action (a button or a link) with a longer time; swiped away in the direction the project chooses.
+
 ## [0.2.1] — 2026-12-16
 
 A sheet that springs back keeps where it was scrolled.

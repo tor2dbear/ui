@@ -40,10 +40,11 @@ export function useBrowser() {
 export const PHONE = { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true };
 export const DESKTOP = { viewport: { width: 1000, height: 700 } };
 
-export async function fixture(device = DESKTOP, { query = "", motion = false } = {}) {
+export async function fixture(device = DESKTOP, { query = "", motion = false, file = "fixture.html", ready = "window.sheets", init } = {}) {
   const page = await browser.newPage({ ...device, reducedMotion: motion ? "no-preference" : "reduce" });
-  await page.goto(`${origin}/tests/fixture.html${query}`);
-  await page.waitForFunction(() => window.sheets);
+  if (init) await page.addInitScript(init);
+  await page.goto(`${origin}/tests/${file}${query}`);
+  await page.waitForFunction(ready);
   return page;
 }
 

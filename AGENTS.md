@@ -19,13 +19,15 @@ to each project. Read [`README.md`](README.md) first.
 - **A device finding is a test.** A rule in the code that exists because of an iPhone has a
   Playwright test with real touch input (CDP) that fails without it, and a line in the
   component's README saying which device and what it did.
-- **Loads everywhere.** A classic script that sets one global (`window.SheetCore`), plus a
-  `.mjs` wrapper. The projects load scripts by Hugo concat, from `file://` and as modules.
-- **No build step, no dependencies at run time.** What is in `sheet/` is what is vendored.
+- **Loads everywhere.** A classic script that sets one global (`window.SheetCore`,
+  `window.ToastCore`), plus a `.mjs` wrapper. The projects load scripts by Hugo concat, from `file://` and as modules.
+- **No build step, no dependencies at run time.** What is in `sheet/` or `toast/` is what is
+  vendored. One core may know another by its events and the DOM it leaves (the toast finds an
+  open modal dialog), never by requiring it.
 
 ## How projects get it
 
-`node scripts/vendor.mjs sheet <dir>` copies the committed files with a `MANIFEST.json` (version
+`node scripts/vendor.mjs <sheet|toast> <dir>` copies the committed files with a `MANIFEST.json` (version
 and source commit) and a `check.mjs` that knows which files to expect.
 The project runs `node <dir>/check.mjs` in its gate, so a copy edited in place fails there. A
 release of this repo reaches each project as a pull request of its own, where that project's
