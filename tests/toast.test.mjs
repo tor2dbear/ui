@@ -592,5 +592,15 @@ test("where :modal is not understood either (Safari 15.4), a show with a dialog 
   });
   assert.deepEqual(r, { parent: "menu" });
   await said(page, "Said");
+  // A <details> opened outside it carries the same attribute: it is no dialog to live in.
+  await page.evaluate(() => {
+    const d = document.body.appendChild(document.createElement("details"));
+    d.innerHTML = "<summary>More</summary>More.";
+    d.open = true;
+  });
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 50)));
+  await page.evaluate(() => toast.show("Again", { duration: 10000 }));
+  await said(page, "Again");
+  assert.equal(await page.evaluate(() => toast.el.parentElement.id), "menu");
   await page.close();
 });

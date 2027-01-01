@@ -111,6 +111,8 @@
     // :modal came after dialogs (Safari 15.6, not 15.4): where asking for it throws, an open dialog
     // is taken as modal – a sheet is.
     function isModal(d) {
+      // Only a dialog: an open <details> carries the same attribute, and the observer sees it.
+      if (d.localName !== "dialog") return false;
       try {
         return d.matches(":modal");
       } catch (e) {
